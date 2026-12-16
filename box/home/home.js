@@ -118,7 +118,6 @@ async function weather() {
         ${skyIcon(w.now.code, w.now.day)}
         <div>
           <div class="w-temp">${Math.round(w.now.temp)}<sup>°C</sup></div>
-          <div class="w-what">${sky(w.now.code)[1]}</div>
           <div class="label" id="w-place"></div>
         </div>
       </div>
