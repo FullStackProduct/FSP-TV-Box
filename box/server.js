@@ -18,6 +18,7 @@ const { execFileSync } = require('child_process');
 const { WebSocketServer } = require('ws');
 const qrcode = require('qrcode-generator');
 const { Weather } = require('./weather');
+const { Tv } = require('./tv');
 const { Browser, defaultProfile } = require('./browser');
 
 const args = process.argv.slice(2);
@@ -192,6 +193,7 @@ const clients = new Set();
 const pairCode = String(crypto.randomInt(0, 10000)).padStart(4, '0');
 const tokenFile = path.join(LOCAL, 'tokens.json');
 const weather = new Weather(LOCAL);
+const tv = new Tv();
 
 // How the home screen looks. Changed from the phone, kept between restarts.
 const settingsFile = path.join(LOCAL, 'settings.json');
@@ -218,7 +220,7 @@ let tokens = [];
 try { tokens = JSON.parse(fs.readFileSync(tokenFile, 'utf8')); } catch (e) { /* none yet */ }
 
 const isLocal = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
-const publicState = () => ({ t: 'state', app: state.app, url: state.url, title: state.title, typing: state.typing, screen: state.screen });
+const publicState = () => ({ t: 'state', tv: tv.power, app: state.app, url: state.url, title: state.title, typing: state.typing, screen: state.screen });
 function announce() {
   const msg = JSON.stringify(publicState());
   for (const c of clients) if (c.ok && c.ws.readyState === 1) c.ws.send(msg);
@@ -259,6 +261,7 @@ function onMessage(c, raw) {
     case 'home': return screenApi.home().catch(() => {});
     case 'back': return screenApi.back();
     case 'open': return typeof m.app === 'string' && screenApi.open(m.app).catch(() => {});
+    case 'tv': return tv.set(m.power).then(announce, () => {});
     case 'set': return setSetting(m.key, m.value);
     case 'place': return weather.setPlace(m.lat, m.lon, m.name);
     case 'ping': return c.ws.send(JSON.stringify({ t: 'pong', n: m.n }));
@@ -284,7 +287,7 @@ function handle(req, res) {
     // the home screen asks these; nothing outside the box may
     if (!isLocal(req)) return json(403, { error: 'only from the box itself' });
     if (url.pathname === '/api/apps') return json(200, APPS.map(({ id, name, note, colour, input, icon }) => ({ id, name, note, colour, input, icon })));
-    if (url.pathname === '/api/info') return json(200, { name: NAME, settings, code: pairCode, lan: lanOn, port: LAN_PORT, addresses: addresses(), remotes: [...clients].filter((c) => c.ok).length });
+    if (url.pathname === '/api/info') return json(200, { name: NAME, settings, tv: { power: tv.power, real: tv.real }, code: pairCode, lan: lanOn, port: LAN_PORT, addresses: addresses(), remotes: [...clients].filter((c) => c.ok).length });
     if (url.pathname === '/api/weather') return weather.get().then((w) => json(200, w), () => json(200, {}));
     if (url.pathname === '/api/pair.svg') {
       if (!lanOn || !addresses().length) { res.writeHead(404); return res.end(); }

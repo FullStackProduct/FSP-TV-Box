@@ -18,6 +18,7 @@ import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.SeekBar
@@ -47,6 +48,7 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
     private lateinit var dot: View
     private lateinit var typeField: EditText
     private lateinit var pad: PadView
+    private lateinit var power: ImageView
     private lateinit var pointer: TextView
 
     private lateinit var motion: Motion
@@ -80,6 +82,7 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
         dot = findViewById(R.id.dot)
         typeField = findViewById(R.id.typeField)
         pad = findViewById(R.id.pad)
+        power = findViewById(R.id.power)
         pointer = findViewById(R.id.pointer)
 
         // keep clear of the status bar, the navigation bar and the keyboard
@@ -231,6 +234,8 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
         findViewById<View>(R.id.home).setOnClickListener { haptics.click(); link?.home() }
         findViewById<View>(R.id.play).setOnClickListener { haptics.click(); link?.key("MediaPlayPause") }
         findViewById<View>(R.id.type).setOnClickListener { haptics.click(); showTyping(typeField.visibility != View.VISIBLE) }
+
+        power.setOnClickListener { haptics.heavy(); link?.tv("toggle") }
 
         findViewById<View>(R.id.more).setOnClickListener { anchor ->
             PopupMenu(this, anchor).apply {
@@ -471,7 +476,9 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
 
     override fun onLag(ms: Long) { lag = ms; showStatus() }
 
-    override fun onState(app: String?, typing: Boolean) {
+    override fun onState(app: String?, typing: Boolean, tvOn: Boolean) {
+        power.isSelected = tvOn
+        power.contentDescription = getString(if (tvOn) R.string.tv_off else R.string.tv_on)
         // the keyboard comes up when a text field is selected on the TV, and goes away with it
         if (typing != boxTyping) {
             boxTyping = typing

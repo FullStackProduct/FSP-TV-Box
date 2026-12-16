@@ -232,3 +232,8 @@ body[data-layout="list"] .tile:hover, body[data-layout="list"] .tile:focus { tra
 .no-brand .wait-name { margin-top: 0; }
 .no-clock .clock { visibility: hidden; }
 .no-weather .weather { display: none; }
+
+/* the simulated TV, turned off */
+.standby { position: fixed; inset: 0; z-index: 9; background: #000; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 3vw; }
+.standby[hidden] { display: none; }
+.standby .label { color: #2A3350; }

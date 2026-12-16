@@ -155,6 +155,8 @@ async function info() {
     const i = await (await fetch('/api/info')).json();
     document.getElementById('name').textContent = i.name;
     look(i.settings);
+    // with no real TV to switch off, the screen goes dark instead
+    document.getElementById('standby').hidden = !(i.tv && !i.tv.real && i.tv.power === 'off');
     // No phone yet: the waiting screen with the code to scan covers the home screen.
     // The code is asked for again when the address or the code changes.
     const waiting = !i.remotes && i.lan && i.addresses.length > 0;

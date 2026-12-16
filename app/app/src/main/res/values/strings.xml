@@ -46,4 +46,6 @@
     <string name="show_branding">Full Stack Products branding</string>
     <string name="show_clock">Clock</string>
     <string name="show_weather">Weather</string>
+    <string name="tv_on">Turn the TV on</string>
+    <string name="tv_off">Turn the TV off</string>
 </resources>

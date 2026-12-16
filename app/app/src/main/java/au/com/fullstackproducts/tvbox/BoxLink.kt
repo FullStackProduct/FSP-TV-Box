@@ -41,7 +41,7 @@ class BoxLink(private var box: Box, private val listener: Listener) {
         fun onDenied()
         fun onUp()
         fun onDown()
-        fun onState(app: String?, typing: Boolean)
+        fun onState(app: String?, typing: Boolean, tvOn: Boolean)
         fun onLag(ms: Long)
         fun onSettings(settings: JSONObject)
     }
@@ -146,7 +146,7 @@ class BoxLink(private var box: Box, private val listener: Listener) {
                 listener.onUp()
             }
             "denied" -> { stop(); listener.onDenied() }
-            "state" -> listener.onState(if (m.isNull("app")) null else m.optString("app"), m.optBoolean("typing"))
+            "state" -> listener.onState(if (m.isNull("app")) null else m.optString("app"), m.optBoolean("typing"), m.optString("tv", "on") != "off")
             "settings" -> m.optJSONObject("settings")?.let { listener.onSettings(it) }
             "pong" -> listener.onLag(SystemClock.elapsedRealtime() - m.optLong("n"))
         }
@@ -164,6 +164,7 @@ class BoxLink(private var box: Box, private val listener: Listener) {
     fun text(s: String) = send(JSONObject().put("t", "text").put("text", s))
     fun place(lat: Double, lon: Double, name: String) = send(JSONObject().put("t", "place").put("lat", lat).put("lon", lon).put("name", name))
     fun set(key: String, value: Any) = send(JSONObject().put("t", "set").put("key", key).put("value", value))
+    fun tv(power: String) = send(JSONObject().put("t", "tv").put("power", power))
     fun click() = say("click")
     fun home() = say("home")
     fun back() = say("back")

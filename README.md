@@ -76,6 +76,16 @@ The remote is one big square pad, made to be used without looking down:
 - **Type** brings up the keyboard. It also comes up by itself when a text field
   is selected on the TV.
 
+## Turning the TV on and off
+
+The power button at the top of the app turns the TV on and off over the HDMI
+cable (HDMI-CEC). On the box this uses `cec-ctl` from the `v4l-utils` package,
+on `/dev/cec0` unless `TVBOX_CEC` names another device. The TV has to have CEC
+switched on in its settings; makers give it their own names, such as Anynet+,
+Bravia Sync or Simplink. Not tried on a real TV yet.
+
+In the simulation there is no TV to switch, so the home screen goes dark instead.
+
 ## Weather
 
 The home screen shows the weather in the bottom left corner. The app asks once
