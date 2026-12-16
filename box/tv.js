@@ -5,8 +5,10 @@
 const { execFile } = require('child_process');
 
 class Tv {
-  constructor(device = process.env.TVBOX_CEC || '/dev/cec0') {
-    this.device = device;
+  constructor(device = process.env.TVBOX_CEC || '') {
+    // a board with two HDMI sockets has an adapter for each; the one with a TV on it is used
+    this.devices = device ? [device] : ['/dev/cec0', '/dev/cec1'];
+    this.device = this.devices[0];
     this.real = false;       // true when there is a CEC adapter to talk to
     this.power = 'on';
     this.address = '';       // where the box sits on the TV's inputs, like 1.0.0.0
@@ -21,14 +23,20 @@ class Tv {
 
   // announce the box to the TV as a playback device, and see what the TV is doing
   async find() {
-    try {
-      const out = await this.run('--playback');
-      this.real = true;
-      this.address = (/Physical Address\s*:\s*([0-9a-f.]+)/i.exec(out) || [])[1] || '';
-      await this.check();
-    } catch (e) {
-      this.real = false;
+    for (const device of this.devices) {
+      this.device = device;
+      try {
+        const out = await this.run('--playback');
+        const address = (/Physical Address\s*:\s*([0-9a-f.]+)/i.exec(out) || [])[1] || '';
+        // f.f.f.f means nothing is plugged into that socket
+        if (!address || address === 'f.f.f.f') continue;
+        this.real = true;
+        this.address = address;
+        await this.check();
+        return;
+      } catch (e) { /* no such adapter; try the next */ }
     }
+    this.real = false;
   }
 
   async check() {

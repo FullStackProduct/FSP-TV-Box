@@ -85,7 +85,7 @@ The remote is one big square pad, made to be used without looking down:
 
 The power button at the top of the app turns the TV on and off over the HDMI
 cable (HDMI-CEC). On the box this uses `cec-ctl` from the `v4l-utils` package,
-on `/dev/cec0` unless `TVBOX_CEC` names another device. The TV has to have CEC
+on whichever of `/dev/cec0` and `/dev/cec1` has a TV plugged in, unless `TVBOX_CEC` names a device. The TV has to have CEC
 switched on in its settings; makers give it their own names, such as Anynet+,
 Bravia Sync or Simplink. Not tried on a real TV yet.
 
