@@ -1,0 +1,25 @@
+# Starts the TV box when the desktop comes up, and again if it stops.
+#
+#   mkdir -p ~/.config/systemd/user
+#   cp box/linux/tvbox.service ~/.config/systemd/user/
+#   systemctl --user enable --now tvbox
+#
+# It expects the software in ~/tvbox, Node in ~/node (or on the PATH), and the
+# box set to log in to the desktop by itself.
+
+[Unit]
+Description=TV box
+After=default.target
+
+[Service]
+WorkingDirectory=%h/tvbox
+Environment=PATH=%h/node/bin:/usr/local/bin:/usr/bin:/bin
+Environment=WAYLAND_DISPLAY=wayland-0
+# the desktop may not be up yet right after a restart
+ExecStartPre=/bin/sh -c 'for i in $(seq 60); do [ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] && exit 0; sleep 1; done; exit 1'
+ExecStart=/usr/bin/env node box/server.js --kiosk --lan
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

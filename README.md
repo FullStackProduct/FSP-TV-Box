@@ -49,6 +49,30 @@ Node.js on the local network.
 `npm start` runs the browser full screen, the way the box will. Close it with
 Alt+F4.
 
+## On a Raspberry Pi
+
+Tried on a Raspberry Pi 5 with Raspberry Pi OS (64-bit, desktop). It needs
+Node.js 22 or newer and Chromium or Brave; `v4l-utils`, for TV power, is
+already there.
+
+```
+sudo apt install chromium
+git clone https://github.com/FullStackProduct/FSP-TV-Box.git ~/tvbox
+cd ~/tvbox && npm install
+node box/server.js --kiosk --lan
+```
+
+To have it start with the desktop, and come back if it stops:
+
+```
+mkdir -p ~/.config/systemd/user
+cp box/linux/tvbox.service ~/.config/systemd/user/
+systemctl --user enable --now tvbox
+```
+
+The service file expects the software in `~/tvbox` and the Pi set to log in to
+the desktop by itself, which is how Raspberry Pi OS comes.
+
 ## The Android app, FSP TV Box
 
 Open `app/` in Android Studio and run it, or from a terminal:
