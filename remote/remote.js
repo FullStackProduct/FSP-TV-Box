@@ -220,6 +220,7 @@ $('motion').addEventListener('click', async () => {
 
 function setMode(m) {
   mode = m;
+  if (m === 'arrows') send({ t: 'pointer', on: false });
   $('mode-pointer').classList.toggle('on', m === 'pointer');
   $('mode-arrows').classList.toggle('on', m === 'arrows');
   hint();

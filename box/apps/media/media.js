@@ -51,7 +51,7 @@ async function show(path) {
     b.querySelector('b').textContent = entry.kind === 'folder' || entry.kind === 'drive' ? entry.name : entry.name.replace(/\.[^.]+$/, '');
     b.querySelector('span').textContent = entry.size ? size(entry.size) : '';
     b.addEventListener('click', () => open(entry));
-    b.addEventListener('mouseenter', () => b.focus());
+    b.addEventListener('mousemove', () => b.focus());
     b.addEventListener('focus', () => { remembered[l.path] = entry.path; b.scrollIntoView({ block: 'nearest' }); });
     b.entry = entry;
     return b;

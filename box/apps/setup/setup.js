@@ -145,7 +145,7 @@ function drawParts() {
     b.innerHTML = '<svg viewBox="0 0 24 24">' + ICON[p.icon] + '</svg>';
     b.append(el('span', '', p.name));
     b.addEventListener('focus', () => { if (open !== n) { open = n; sure = null; parts.querySelectorAll('.part').forEach((x, k) => x.classList.toggle('open', k === n)); draw(); } });
-    b.addEventListener('mouseenter', () => b.focus());
+    b.addEventListener('mousemove', () => b.focus());
     b.addEventListener('click', () => { const first = rows.querySelector('button'); if (first) first.focus(); });
     return b;
   }));
@@ -181,7 +181,7 @@ function makeRow(r, n) {
   }
   if (!live) return row;
   row.dataset.n = n;
-  row.addEventListener('mouseenter', () => { if (!typing()) row.focus(); });
+  row.addEventListener('mousemove', () => { if (!typing()) row.focus(); });
   row.addEventListener('click', () => press(r, n, row));
   return row;
 }
@@ -234,7 +234,7 @@ function choose(r, row) {
   document.getElementById('picker-title').textContent = r.name;
   options.replaceChildren(...r.choices.map(([value, text]) => {
     const b = el('button', 'option' + (value === r.value ? ' now' : ''), text);
-    b.addEventListener('mouseenter', () => b.focus());
+    b.addEventListener('mousemove', () => b.focus());
     b.addEventListener('focus', () => b.scrollIntoView({ block: 'nearest' }));
     b.addEventListener('click', (e) => { e.stopPropagation(); closePicker(); row.focus(); r.act(value); });
     return b;

@@ -98,6 +98,7 @@
     clearTimeout(hide);
     hide = setTimeout(() => { dot.style.opacity = '0'; }, 4000);
   };
+  window.__tvboxRest = () => { clearTimeout(hide); if (dot) dot.style.opacity = '0'; };
   window.__tvboxPress = (down) => {
     if (!dot) return;
     const d = down ? 18 : 26;

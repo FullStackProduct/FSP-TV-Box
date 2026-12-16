@@ -26,18 +26,18 @@ async function load() {
     if (!split) {
       tile.append(el('span', 'note', app.note || ''));
       tile.addEventListener('click', () => open(app));
-      tile.addEventListener('mouseenter', () => tile.focus());   // one selection, whether it came from the pointer or the arrows
+      tile.addEventListener('mousemove', () => tile.focus());   // one selection, whether it came from the pointer or the arrows
       return tile;
     }
     const halves = el('div', 'halves');
     halves.append(...group.map((one) => {
       const half = el('button', 'half', one.note || one.name);
       half.addEventListener('click', (e) => { e.stopPropagation(); open(one); });
-      half.addEventListener('mouseenter', () => half.focus());
+      half.addEventListener('mousemove', () => half.focus());
       return half;
     }));
     tile.append(halves);
-    tile.addEventListener('mouseenter', () => { if (!tile.contains(document.activeElement)) halves.firstChild.focus(); });
+    tile.addEventListener('mousemove', () => { if (!tile.contains(document.activeElement)) halves.firstChild.focus(); });
     tile.addEventListener('click', () => open(app));
     return tile;
   }));
@@ -49,11 +49,11 @@ async function load() {
 const help = document.getElementById('help');
 const guide = document.getElementById('guide');
 const showGuide = (on) => { guide.hidden = !on; if (!on) help.focus(); };
-help.addEventListener('mouseenter', () => help.focus());
+help.addEventListener('mousemove', () => help.focus());
 
 // the gear beside it opens the setup menu
 const setup = document.getElementById('setup');
-setup.addEventListener('mouseenter', () => setup.focus());
+setup.addEventListener('mousemove', () => setup.focus());
 setup.addEventListener('click', (e) => { e.stopPropagation(); fetch('/api/open?app=setup'); });
 help.addEventListener('click', (e) => { e.stopPropagation(); showGuide(true); });
 guide.addEventListener('click', () => showGuide(false));

@@ -24,6 +24,7 @@ Two ways in:
 | `{"t":"home"}` | Go to the home screen. |
 | `{"t":"back"}` | Go back one step. |
 | `{"t":"open","app":"youtube-tv"}` | Open an app from the list. |
+| `{"t":"pointer","on":false}` | The pointer was switched off on the phone. The box puts it away, so nothing stays picked out under it. It comes back with the next `move`. |
 | `{"t":"show","url":"https://..."}` | Open a web address on the TV. Only `http` and `https`. |
 | `{"t":"tv","power":"toggle"}` | Turn the TV on or off over HDMI: `on`, `off` or `toggle`. |
 | `{"t":"set","key":"layout","value":"compact"}` | Change how the home screen looks. Keys and values: `layout` (`tiles`, `compact`, `list`), `background` (`grid`, `plain`, `black`, `aurora`), `screensaver` (minutes: `0`, `2`, `5`, `15`), and `branding`, `clock`, `weather` (`true` or `false`). |

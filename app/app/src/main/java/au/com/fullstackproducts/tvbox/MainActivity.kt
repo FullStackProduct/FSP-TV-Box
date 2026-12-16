@@ -1,6 +1,8 @@
 package au.com.fullstackproducts.tvbox
 
 import android.Manifest
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -46,7 +48,9 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
     private lateinit var pairNote: TextView
     private lateinit var boxName: TextView
     private lateinit var status: TextView
-    private lateinit var dot: View
+    private lateinit var waitScreen: View
+    private lateinit var waitText: TextView
+    private var breathing: ObjectAnimator? = null
     private lateinit var typeField: EditText
     private lateinit var pad: PadView
     private lateinit var power: ImageView
@@ -82,7 +86,8 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
         pairNote = findViewById(R.id.pairNote)
         boxName = findViewById(R.id.boxName)
         status = findViewById(R.id.status)
-        dot = findViewById(R.id.dot)
+        waitScreen = findViewById(R.id.waitScreen)
+        waitText = findViewById(R.id.waitText)
         typeField = findViewById(R.id.typeField)
         pad = findViewById(R.id.pad)
         power = findViewById(R.id.power)
@@ -132,7 +137,8 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
     // ---- pairing ----
 
     private fun setUpPairing() {
-        findViewById<View>(R.id.scan).setOnClickListener {
+        findViewById<View>(R.id.waitForget).setOnClickListener { forget() }
+        for (id in intArrayOf(R.id.scan, R.id.waitScan)) findViewById<View>(id).setOnClickListener {
             scanner.launch(
                 ScanOptions()
                     .setCaptureActivity(ScanActivity::class.java)
@@ -176,7 +182,7 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
         box = target
         up = false
         boxName.text = target.name
-        showRemote()
+        showWaiting()
         showStatus()
         link = BoxLink(target, this).also { it.start() }
     }
@@ -196,17 +202,36 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
         return Box(host, prefs.getInt("port", DEFAULT_PORT), prefs.getString("fingerprint", "")!!, prefs.getString("name", "")!!, token = token)
     }
 
-    private fun showPairing() {
-        remoteScreen.visibility = View.GONE
-        pairScreen.visibility = View.VISIBLE
-        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    /** One of three screens shows: pairing, waiting for a paired box, or the remote. */
+    private fun showOnly(screen: View) {
+        for (v in arrayOf(pairScreen, waitScreen, remoteScreen)) v.visibility = if (v === screen) View.VISIBLE else View.GONE
+        if (screen === remoteScreen) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // the mark moves gently while the phone is looking for the box
+        if (screen === waitScreen && breathing == null) {
+            breathing = ObjectAnimator.ofFloat(findViewById<View>(R.id.waitMark), View.ALPHA, 1f, 0.45f).apply {
+                duration = 1100
+                repeatMode = ValueAnimator.REVERSE
+                repeatCount = ValueAnimator.INFINITE
+                start()
+            }
+        } else if (screen !== waitScreen) {
+            breathing?.cancel()
+            breathing = null
+        }
+    }
+
+    private fun showPairing() = showOnly(pairScreen)
+
+    private fun showWaiting() {
+        waitText.text = getString(R.string.wait_text, box?.name?.ifBlank { null } ?: getString(R.string.app_name))
+        if (boxTyping) { boxTyping = false; showTyping(false) }
+        showOnly(waitScreen)
     }
 
     private fun showRemote() {
         pairNote.visibility = View.GONE
-        pairScreen.visibility = View.GONE
-        remoteScreen.visibility = View.VISIBLE
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        showOnly(remoteScreen)
     }
 
     private fun note(text: String) {
@@ -293,6 +318,7 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
         pointer.setTextColor(colour)
         pointer.compoundDrawables[1]?.mutate()?.setTint(colour)
         pad.pointerOn = on
+        link?.pointer(on)
     }
 
     /** Two sliders: how fast the pointer moves, and how much hand shake is ignored. They apply as they are dragged. */
@@ -412,7 +438,6 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
     }
 
     private fun showStatus() {
-        dot.isSelected = up
         status.text = when {
             !up -> getString(R.string.connecting)
             lag >= 0 -> getString(R.string.connected) + "  " + lag + " ms"
@@ -507,9 +532,13 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
         note(getString(R.string.denied))
     }
 
-    override fun onUp() { up = true; showStatus(); sharePlace(); sendLink() }
+    override fun onUp() { up = true; showRemote(); showStatus(); sharePlace(); sendLink(); if (!pointerOn) link?.pointer(false) }
 
-    override fun onDown() { up = false; lag = -1; showStatus() }
+    override fun onDown() {
+        up = false; lag = -1; showStatus()
+        // a short drop on the Wi-Fi comes back by itself; only a longer one takes the controls away
+        remoteScreen.postDelayed({ if (!up && box != null && remoteScreen.visibility == View.VISIBLE) showWaiting() }, 1500)
+    }
 
     override fun onLag(ms: Long) { lag = ms; showStatus() }
 

@@ -48,7 +48,7 @@ function start() {
     const colour = COLOUR[SHAPES[shape][0]];
     b.innerHTML = `<svg viewBox="0 0 48 48" fill="${colour}" stroke="${colour}" stroke-width="0">${SHAPES[shape][1]}</svg>`;
     b.addEventListener('click', () => { if (!two || turnOf === 1) turn(b); });
-    b.addEventListener('mouseenter', () => { if (!two || turnOf === 1) b.focus(); });
+    b.addEventListener('mousemove', () => { if (!two || turnOf === 1) b.focus(); });
     return b;
   });
   field.replaceChildren(...cards);

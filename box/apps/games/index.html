@@ -57,7 +57,7 @@
 const games = [...document.querySelectorAll('.game')];
 for (const g of games) {
   g.addEventListener('click', () => { sessionStorage.setItem('game', g.dataset.go); location.href = g.dataset.go; });
-  g.addEventListener('mouseenter', () => g.focus());
+  g.addEventListener('mousemove', () => g.focus());
 }
 // coming back from a game, the one that was played is still selected
 (games.find((g) => g.dataset.go === sessionStorage.getItem('game')) || games[0]).focus();

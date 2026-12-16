@@ -14,6 +14,8 @@
     <string name="by_hand_note">Typed pairing is not checked against the box\'s certificate. Scanning is safer.</string>
     <string name="denied">The box did not accept the code. Scan it again.</string>
     <string name="connecting">Connecting</string>
+    <string name="wait_title">Not connected</string>
+    <string name="wait_text">Looking for %1$s. Check that the box is on and that this phone is on the same Wi-Fi.</string>
     <string name="connected">Connected</string>
     <string name="pointer">Pointer</string>
     <string name="no_gyro">This phone has no gyroscope, so it cannot be used as a pointer.</string>

@@ -173,6 +173,19 @@ const screenApi = {
     const x = Math.round(pointer.x), y = Math.round(pointer.y);
     browser.fire('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
     browser.fire('Runtime.evaluate', { expression: 'window.__tvboxMove&&__tvboxMove(' + x + ',' + y + ')' });
+    // the dot fades when the pointer is held still; the mouse is put away with it,
+    // so nothing stays picked out under a pointer nobody can see. Not in a game,
+    // where the pointer steers without being drawn.
+    clearTimeout(pointer.idle);
+    if (state.app !== 'games') pointer.idle = setTimeout(() => this.rest(), 4000);
+  },
+
+  // Put the pointer away: the dot goes, and the mouse leaves the page so that what
+  // it was over is no longer picked out. It comes back where it was when it moves.
+  rest() {
+    clearTimeout(pointer.idle);
+    browser.fire('Input.dispatchMouseEvent', { type: 'mouseMoved', x: -1, y: -1 });
+    browser.fire('Runtime.evaluate', { expression: 'window.__tvboxRest&&__tvboxRest()' });
   },
 
   click() {
@@ -361,6 +374,7 @@ function onMessage(c, raw) {
   switch (m.t) {
     case 'move': return screenApi.move(n(m.dx), n(m.dy));
     case 'click': return screenApi.click();
+    case 'pointer': return m.on === false && screenApi.rest();
     case 'scroll': return screenApi.scroll(n(m.dx), n(m.dy));
     case 'key': return typeof m.key === 'string' && screenApi.key(m.key);
     case 'text': return typeof m.text === 'string' && screenApi.text(m.text);
