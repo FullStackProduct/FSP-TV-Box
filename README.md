@@ -52,11 +52,12 @@ Alt+F4.
 ## On a Raspberry Pi
 
 Tried on a Raspberry Pi 5 with Raspberry Pi OS (64-bit, desktop). It needs
-Node.js 22 or newer and Chromium or Brave; `v4l-utils`, for TV power, is
-already there.
+Node.js 22 or newer and a browser; `v4l-utils`, for TV power, is already there.
+Install Brave the way [Brave describes for Debian](https://brave.com/linux/) if
+you want adverts blocked. Chromium (`sudo apt install chromium`) works too, but
+blocks nothing. The box uses Brave when both are there.
 
 ```
-sudo apt install chromium
 git clone https://github.com/FullStackProduct/FSP-TV-Box.git ~/tvbox
 cd ~/tvbox && npm install
 node box/server.js --kiosk --lan
@@ -69,6 +70,12 @@ mkdir -p ~/.config/systemd/user
 cp box/linux/tvbox.service ~/.config/systemd/user/
 systemctl --user enable --now tvbox
 ```
+
+The desktop's mouse cursor sits on top of the picture. To hide it, run
+`sh box/linux/hide-cursor.sh` once and log in again.
+
+The browser's own pop-ups, such as the offer to save a password, are switched
+off when the box starts it, because the phone's pointer cannot reach them.
 
 The service file expects the software in `~/tvbox` and the Pi set to log in to
 the desktop by itself, which is how Raspberry Pi OS comes.

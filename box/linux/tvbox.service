@@ -15,6 +15,8 @@ After=default.target
 WorkingDirectory=%h/tvbox
 Environment=PATH=%h/node/bin:/usr/local/bin:/usr/bin:/bin
 Environment=WAYLAND_DISPLAY=wayland-0
+# no mouse cursor over the picture, once box/linux/hide-cursor.sh has been run
+Environment=XCURSOR_THEME=tvbox-none
 # the desktop may not be up yet right after a restart
 ExecStartPre=/bin/sh -c 'for i in $(seq 60); do [ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] && exit 0; sleep 1; done; exit 1'
 ExecStart=/usr/bin/env node box/server.js --kiosk --lan

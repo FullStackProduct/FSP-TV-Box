@@ -518,6 +518,7 @@ async function main() {
   if (!flag('no-browser')) {
     const exe = Browser.find();
     if (!exe) throw new Error('No Brave or Chromium found. Set TVBOX_BROWSER to the browser program.');
+    await Browser.quitOld(DEBUG_PORT);
     browser.launch({ exe, profile: process.env.TVBOX_PROFILE || defaultProfile, kiosk: flag('kiosk'), size: opt('window', '1920x1080') });
     browser.on('exit', () => { console.log('Browser closed, stopping.'); process.exit(0); });
   }

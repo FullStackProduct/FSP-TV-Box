@@ -33,8 +33,70 @@ class Browser {
   }
 
   // kiosk: fill the screen with no window frame. size: "1920x1080" opens a plain window instead.
+  // The browser's own pop-ups (save this password, translate this page, allow
+  // notifications) sit outside the page, where the phone's pointer cannot reach
+  // them. They are switched off in the profile's settings before it starts.
+  static quiet(profile) {
+    const file = path.join(profile, 'Default', 'Preferences');
+    let prefs = {};
+    try { prefs = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { /* a new profile */ }
+    const set = (keys, value) => {
+      let at = prefs;
+      for (const k of keys.slice(0, -1)) { if (typeof at[k] !== 'object' || at[k] === null) at[k] = {}; at = at[k]; }
+      at[keys[keys.length - 1]] = value;
+    };
+    set(['credentials_enable_service'], false);
+    set(['credentials_enable_autosignin'], false);
+    set(['profile', 'password_manager_enabled'], false);
+    set(['profile', 'password_manager_leak_detection'], false);
+    set(['autofill', 'profile_enabled'], false);
+    set(['autofill', 'credit_card_enabled'], false);
+    set(['translate', 'enabled'], false);
+    set(['profile', 'default_content_setting_values', 'notifications'], 2);   // 2 is "block", so sites cannot ask
+    set(['profile', 'default_content_setting_values', 'geolocation'], 2);
+    set(['profile', 'exit_type'], 'Normal');   // no "restore pages?" after the power was pulled
+    set(['profile', 'exited_cleanly'], true);
+    set(['browser', 'check_default_browser'], false);
+    set(['brave', 'p3a', 'enabled'], false);
+    set(['brave', 'wallet', 'show_wallet_icon_on_toolbar'], false);
+    set(['brave', 'rewards', 'show_brave_rewards_button_in_location_bar'], false);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(prefs));
+
+    // Brave keeps its notice about usage statistics, and the statistics themselves, with the browser's own state
+    const stateFile = path.join(profile, 'Local State');
+    let state = {};
+    try { state = JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch (e) { /* a new profile */ }
+    state.brave = state.brave || {};
+    state.brave.p3a = { ...(state.brave.p3a || {}), enabled: false, notice_acknowledged: true };
+    state.brave.stats = { ...(state.brave.stats || {}), reporting_enabled: false };
+    fs.writeFileSync(stateFile, JSON.stringify(state));
+  }
+
+  // A browser left from an earlier run still owns the profile: a new one would only
+  // hand over to it and exit. On Linux the browser moves itself out of the service
+  // that started it, so it can outlive a restart. It is asked to close first.
+  static async quitOld(port) {
+    const version = () => fetch('http://127.0.0.1:' + port + '/json/version').then((r) => r.json());
+    let old;
+    try { old = await version(); } catch (e) { return; }
+    await new Promise((resolve) => {
+      const ws = new WebSocket(old.webSocketDebuggerUrl);
+      ws.addEventListener('open', () => ws.send(JSON.stringify({ id: 1, method: 'Browser.close' })));
+      ws.addEventListener('close', resolve);
+      ws.addEventListener('error', resolve);
+      setTimeout(resolve, 5000);
+    });
+    for (let i = 0; i < 50; i++) {
+      try { await version(); } catch (e) { break; }
+      await sleep(200);
+    }
+    await sleep(800);   // time to let go of the profile
+  }
+
   launch({ exe, profile, kiosk, size }) {
     fs.mkdirSync(profile, { recursive: true });
+    Browser.quiet(profile);
     const args = [
       '--remote-debugging-port=' + this.port,
       '--user-data-dir=' + profile,
@@ -45,6 +107,13 @@ class Browser {
       '--disable-infobars',
       '--autoplay-policy=no-user-gesture-required',
       '--overscroll-history-navigation=0',
+      '--disable-save-password-bubble',
+      '--disable-translate',
+      '--disable-notifications',
+      '--deny-permission-prompts',
+      '--hide-crash-restore-bubble',
+      '--disable-search-engine-choice-screen',
+      '--disable-features=Translate,TranslateUI,PasswordLeakDetection,AutofillServerCommunication,MediaRouter,GlobalMediaControls,BraveRewards,BraveWallet',
       '--password-store=basic',   // or Linux asks for a keyring password over the home screen
     ];
     if (kiosk) args.push('--kiosk', 'about:blank');
@@ -114,6 +183,7 @@ class Browser {
   }
 
   close() {
+    if (this.socket) this.fire('Browser.close');   // reaches it even where killing the process would not
     if (this.process) this.process.kill();
   }
 }
