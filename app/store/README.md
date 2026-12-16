@@ -13,6 +13,19 @@ the two passwords. Neither file is in the repository. Keep a copy of the
 keystore and its passwords somewhere safe: with Play App Signing switched on, a
 lost upload key can be replaced, but only through Google's support.
 
+## Once: let the code on the TV open the app
+
+The code on the TV is a link to `https://www.fullstackproducts.com.au/tv`. Android
+only hands that link straight to the app when the website vouches for the key the
+app is signed with. The website's `public/.well-known/assetlinks.json` lists the
+fingerprints. Add the SHA-256 of the upload key from above, and the one Google
+shows under Play Console, Setup, App signing, since Google signs what people
+install with its own key.
+
+```
+keytool -list -v -keystore fsp-tv-box-upload.jks -alias upload | grep SHA256
+```
+
 ## Each release
 
 1. Raise `versionCode` by one and set `versionName` in `app/app/build.gradle.kts`.

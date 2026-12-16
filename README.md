@@ -292,6 +292,29 @@ talking to the same box later.
 Anyone on your network who can see the TV can pair with it. Do not open the port
 to the internet.
 
+### What the code on the TV is
+
+The code is a web link, so that any phone's camera can do something with it:
+
+```
+https://www.fullstackproducts.com.au/tv#h=192.168.1.20&p=4501&c=1234&f=<fingerprint>&n=TV%20box
+```
+
+- With the app installed, Android opens the app and it pairs.
+- Without the app, the page opens and offers the app, or the remote in the
+  phone's browser, which works on any phone. The browser warns about the box's
+  certificate the first time, because the box makes its own.
+- The details come after the `#`. A browser does not send that part to the
+  website, and the page has no analytics.
+
+The page is a single static file; the one used here is `src/pages/tv.astro` in
+the website's repository. To use your own, set `TVBOX_PAIR_PAGE` to its address
+before starting the box, change the host in the app's `AndroidManifest.xml` and
+`PAIR_HOST` in `MainActivity.kt`, and publish a `/.well-known/assetlinks.json`
+there with the fingerprint of the key your app is signed with. Set
+`TVBOX_PAIR_PAGE` to nothing and the code goes back to `tvbox://pair?...`,
+which only the app understands and needs no website.
+
 ## Licence
 
 MIT, see `LICENSE`.

@@ -553,15 +553,22 @@ function certificate() {
   return { key: fs.readFileSync(key), cert: fs.readFileSync(cert) };
 }
 
+// set TVBOX_PAIR_PAGE to your own page, or to nothing for a code only the app understands
+const PAIR_PAGE = process.env.TVBOX_PAIR_PAGE ?? 'https://www.fullstackproducts.com.au/tv';
 let lanOn = false;
 let fingerprint = '';
 
 // What the QR code on the TV says: where the box is, the pairing code, and the
 // fingerprint of the box's certificate so the app can be sure it is talking to this box.
 function pairLink() {
-  const link = 'tvbox://pair?h=' + addresses()[0] + '&p=' + LAN_PORT + '&c=' + pairCode + '&f=' + fingerprint + '&n=' + encodeURIComponent(NAME);
+  let details = 'h=' + addresses()[0] + '&p=' + LAN_PORT + '&c=' + pairCode + '&f=' + fingerprint + '&n=' + encodeURIComponent(NAME);
   // on the setup network the phone also needs to know which network to join first
-  return wifi.setup && wifi.real ? link + '&s=' + encodeURIComponent(wifi.setup.ssid) + '&k=' + wifi.setup.key : link;
+  if (wifi.setup && wifi.real) details += '&s=' + encodeURIComponent(wifi.setup.ssid) + '&k=' + wifi.setup.key;
+  // The code is a web link, so any phone's camera can do something with it: with the
+  // app installed it opens the app, without it a page that offers the app or the
+  // remote in the browser. The details come after the #, which a browser keeps to
+  // itself and never sends to the website.
+  return PAIR_PAGE ? PAIR_PAGE + '#' + details : 'tvbox://pair?' + details;
 }
 
 function qrSvg(text) {

@@ -183,9 +183,15 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
     /**
      * Reads a link like tvbox://pair?h=192.168.1.20&p=4501&c=1234&f=<fingerprint>&n=TV%20box
      * A box with no Wi-Fi yet adds s and k: the name and password of its own setup network.
+     * The code on the TV carries the same details as a web link, after the #.
      */
-    private fun pairFrom(uri: Uri?): Boolean {
-        if (uri == null || uri.scheme != "tvbox" || uri.host != "pair") return false
+    private fun pairFrom(from: Uri?): Boolean {
+        val uri = when {
+            from == null -> return false
+            from.scheme == "tvbox" && from.host == "pair" -> from
+            from.scheme == "https" && from.host == PAIR_HOST && from.path.orEmpty().startsWith("/tv") -> Uri.parse("tvbox://pair?" + from.encodedFragment.orEmpty())
+            else -> return false
+        }
         val host = uri.getQueryParameter("h") ?: return false
         val code = uri.getQueryParameter("c") ?: return false
         val target = Box(
@@ -847,5 +853,6 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
 
     private companion object {
         const val DEFAULT_PORT = 4501
+        const val PAIR_HOST = "www.fullstackproducts.com.au"
     }
 }

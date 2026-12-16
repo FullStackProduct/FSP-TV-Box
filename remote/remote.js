@@ -22,7 +22,8 @@ function send(msg) {
 
 function connect() {
   ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
-  ws.onopen = () => { retry = 500; send({ t: 'hello', token: store('token') || undefined }); };
+  // opened from the code on the TV, the pairing code is already in the address
+  ws.onopen = () => { retry = 500; send({ t: 'hello', token: store('token') || undefined, code: (/[#&]c=(\d{4})/.exec(location.hash) || [])[1] }); };
   ws.onclose = () => {
     ready = false;
     $('dot').classList.remove('on');

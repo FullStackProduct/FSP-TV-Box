@@ -36,6 +36,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="tvbox" android:host="pair" />
             </intent-filter>
+            <!-- the same code as a web link, so a phone without the app gets a page instead of nothing -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="www.fullstackproducts.com.au" android:pathPrefix="/tv" />
+            </intent-filter>
             <!-- "Share" in another app: a link is opened on the TV -->
             <intent-filter android:label="@string/send_to_tv">
                 <action android:name="android.intent.action.SEND" />
