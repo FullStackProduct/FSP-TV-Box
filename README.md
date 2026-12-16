@@ -95,13 +95,24 @@ script under `box/apps/games/`:
 | --- | --- |
 | Snake | Tap an edge or swipe to turn |
 | Tennis | You against the box. Aim the phone, or tap up and down |
-| Bricks | Aim the phone, or tap left and right |
+| Bricks | Aim the phone, or tap left and right. Some bricks drop a wider bat, extra balls, a slower ball or a life |
 | Blocks | Falling shapes. Left and right move, up or OK turns, down drops. With the pointer on, the shape follows where you aim and OK turns it |
 | Pairs | Tap an edge to move, OK to turn a card |
 | Targets | Thirty seconds of hitting circles with the pointer |
 
 Back on the phone leaves a game. Best scores are kept on the box. `game.js` has
 what the games share, so a new one is mostly its own rules.
+
+While a round is on, the pointer dot is hidden where the phone steers something
+in the game (a bat, a shape). It stays in Pairs and Targets, where you pick
+things with it.
+
+### Two players
+
+Pair a second phone and Tennis, Snake and Pairs become two-player: the first
+phone is player 1 and the second is player 2, shown at the top of the app. In
+Tennis each has a bat, in Snake each has a snake, and in Pairs you take turns.
+Player 1 still does everything outside the round (starting, leaving, Home).
 
 ## Send to TV
 
@@ -145,6 +156,10 @@ Apps are web pages, listed in `box/apps.json`:
 `input` says how the app is best steered, `pointer` or `arrows`. `icon` is a
 file in `box/home/icons/`. A `userAgent`
 can be added for sites that have a TV layout.
+
+Tubi is in the list as an example of a free streaming site. It pays for itself
+with adverts, so leave Brave's ad blocking off for it. Paid services that need
+Widevine are a separate job on a Raspberry Pi and are not set up here.
 
 ## How pairing works
 

@@ -37,11 +37,15 @@ ws.addEventListener('open', async () => {
   await until('home button goes home', () => state.app === null && /\/home\//.test(state.url));
   await sleep(600);
 
-  // last of five tiles: 86.5% across, a little below the middle
+  // the middle of the last tile: the row has a 5% margin each side and 1.2% gaps, a little below the middle
+  const count = (await (await fetch('http://127.0.0.1:' + PORT + '/api/apps')).json()).length;
+  const across = Math.min(Math.max(count, 4), 6);
+  const tile = (90 - 1.2 * (across - 1)) / across;
+  const last = (5 + (count - 1) * (tile + 1.2) + tile / 2) / 100;
   const { w, h } = state.screen;
   send({ t: 'move', dx: -4000, dy: -4000 });
   await sleep(100);
-  send({ t: 'move', dx: 0.865 * 1920, dy: (h / 2 + 0.03 * w) * (1920 / w) });
+  send({ t: 'move', dx: last * 1920, dy: (h / 2 + 0.03 * w) * (1920 / w) });
   await sleep(300);
   send({ t: 'click' });
   await until('pointer moves onto a tile and the click opens it', () => state.app === 'games');

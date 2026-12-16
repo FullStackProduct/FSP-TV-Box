@@ -44,6 +44,7 @@ class BoxLink(private var box: Box, private val listener: Listener) {
         fun onState(app: String?, typing: Boolean, tvOn: Boolean)
         fun onLag(ms: Long)
         fun onSettings(settings: JSONObject)
+        fun onPlayers(you: Int, count: Int)
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -147,6 +148,7 @@ class BoxLink(private var box: Box, private val listener: Listener) {
             }
             "denied" -> { stop(); listener.onDenied() }
             "state" -> listener.onState(if (m.isNull("app")) null else m.optString("app"), m.optBoolean("typing"), m.optString("tv", "on") != "off")
+            "players" -> listener.onPlayers(m.optInt("you", 1), m.optInt("count", 1))
             "settings" -> m.optJSONObject("settings")?.let { listener.onSettings(it) }
             "pong" -> listener.onLag(SystemClock.elapsedRealtime() - m.optLong("n"))
         }

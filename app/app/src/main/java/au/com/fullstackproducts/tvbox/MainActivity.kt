@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
     private var up = false
     private var lag = -1L
     private var screen = JSONObject()   // how the TV's home screen looks, as the box last told us
+    private var player = 0   // which player this phone is when more than one is connected, otherwise 0
     private var pendingLink: String? = null   // shared from another app, waiting for the connection
     private var pointerOn = false
     private var boxTyping = false
@@ -417,6 +418,7 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
             lag >= 0 -> getString(R.string.connected) + "  " + lag + " ms"
             else -> getString(R.string.connected)
         }
+        if (up && player > 0) status.text = getString(R.string.player, player) + "  " + status.text
     }
 
     // ---- a link shared from another app ----
@@ -488,6 +490,11 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
             .putString("host", box.host).putInt("port", box.port)
             .putString("fingerprint", box.fingerprint).putString("name", box.name)
             .putString("token", box.token).apply()
+    }
+
+    override fun onPlayers(you: Int, count: Int) {
+        player = if (count > 1) you else 0
+        showStatus()
     }
 
     override fun onSettings(settings: JSONObject) {

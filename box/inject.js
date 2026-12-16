@@ -49,6 +49,8 @@
     if (!dot) make();
     place();
     dot.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+    // a page can ask for the pointer not to be drawn, as the games do while a round is on
+    if (window.__tvboxNoPointer) { dot.style.opacity = '0'; return; }
     dot.style.opacity = '1';
     clearTimeout(hide);
     hide = setTimeout(() => { dot.style.opacity = '0'; }, 4000);

@@ -37,5 +37,22 @@ Two ways in:
 | `{"t":"welcome","name":"TV box","token":"...","settings":{...},"apps":[...]}` | Paired. Keep the token. `settings` is how the home screen looks now. Each app has `id`, `name`, `note`, `colour` and `input` (`pointer` or `arrows`). |
 | `{"t":"denied"}` | Wrong code or unknown token. |
 | `{"t":"state","tv":"on","app":"youtube","url":"...","title":"...","typing":true,"screen":{"w":1920,"h":1080}}` | What is on the TV. `typing` is true while a text field is selected, which is when the phone shows its keyboard. `app` is `null` on the home screen. `tv` is `on` or `off`. |
+| `{"t":"players","you":2,"count":2}` | Which player this phone is, and how many there are. Sent when a phone joins or leaves. |
 | `{"t":"settings","settings":{...}}` | The home screen settings changed. |
 | `{"t":"pong","n":123.4}` | Answer to `ping`. |
+
+## More than one phone
+
+Every phone that connects gets a player number, starting at 1. Outside the games
+all phones steer the same screen. Inside a game, player 1 keeps the arrows and
+the pointer. What the other players do is not turned into keys and pointer
+movement; it is handed to the page as it is, by calling
+
+```js
+window.__tvboxInput({ player: 2, type: 'key', key: 'ArrowUp' })
+window.__tvboxInput({ player: 2, type: 'move', dx: 4, dy: -12 })
+window.__tvboxInput({ player: 2, type: 'click' })
+```
+
+so the game can give each player something of their own to move. `box/apps/games/game.js`
+wraps this as `onGuest(fn)`.

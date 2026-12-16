@@ -19,6 +19,15 @@
     "icon": "youtube.svg"
   },
   {
+    "id": "tubi",
+    "name": "Tubi",
+    "note": "Free films and series",
+    "url": "https://tubitv.com/",
+    "colour": "#FF5A1F",
+    "input": "pointer",
+    "icon": "tubi.svg"
+  },
+  {
     "id": "search",
     "name": "Web",
     "note": "Search and browse",

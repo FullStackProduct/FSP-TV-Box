@@ -54,3 +54,4 @@ canvas, .field {
   padding: 0.9vw 2.6vw; box-shadow: 0 0.6vw 1.2vw rgba(0, 0, 0, 0.4);
 }
 .panel .label { margin-top: 1.6vw; }
+.panel .two { color: var(--spark); margin-top: 0.8vw; }

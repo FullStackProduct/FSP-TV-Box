@@ -56,4 +56,5 @@
     <string name="saver_2">2 min</string>
     <string name="saver_5">5 min</string>
     <string name="saver_15">15 min</string>
+    <string name="player">Player %1$d</string>
 </resources>

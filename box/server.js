@@ -42,6 +42,21 @@ const INJECT = fs.readFileSync(path.join(__dirname, 'inject.js'), 'utf8');
 const LINK = { id: 'link', input: 'pointer' };
 const currentApp = () => (state.app === LINK.id ? LINK : APPS.find((a) => a.id === state.app));
 
+// Turns a swipe into arrow keys: one for each stretch of finger travel, the way the
+// finger went. The phone sends where the page should go, the opposite of the finger.
+function swipeKeys(acc, dx, dy, press) {
+  if (Date.now() - acc.at > 400) { acc.x = 0; acc.y = 0; }   // a new swipe starts from nothing
+  acc.at = Date.now();
+  acc.x += dx; acc.y += dy;
+  const along = Math.abs(acc.x) > Math.abs(acc.y) ? 'x' : 'y';
+  while (Math.abs(acc[along]) >= SWIPE_STEP) {
+    const forward = acc[along] > 0;
+    press(along === 'x' ? (forward ? 'ArrowLeft' : 'ArrowRight') : (forward ? 'ArrowUp' : 'ArrowDown'));
+    acc[along] -= forward ? SWIPE_STEP : -SWIPE_STEP;
+    acc[along === 'x' ? 'y' : 'x'] = 0;
+  }
+}
+
 // ---------------------------------------------------------------- the screen
 
 const browser = new Browser({ port: DEBUG_PORT });
@@ -165,19 +180,7 @@ const screenApi = {
   // for each stretch of finger travel, the way the finger went.
   scroll(dx, dy) {
     const app = currentApp();
-    if (!app || app.input === 'arrows') {
-      if (Date.now() - swipe.at > 400) { swipe.x = 0; swipe.y = 0; }   // a new swipe starts from nothing
-      swipe.at = Date.now();
-      swipe.x += dx; swipe.y += dy;
-      const along = Math.abs(swipe.x) > Math.abs(swipe.y) ? 'x' : 'y';
-      while (Math.abs(swipe[along]) >= SWIPE_STEP) {
-        const forward = swipe[along] > 0;   // the phone sends where the page should go, the opposite of the finger
-        this.key(along === 'x' ? (forward ? 'ArrowLeft' : 'ArrowRight') : (forward ? 'ArrowUp' : 'ArrowDown'));
-        swipe[along] -= forward ? SWIPE_STEP : -SWIPE_STEP;
-        swipe[along === 'x' ? 'y' : 'x'] = 0;
-      }
-      return;
-    }
+    if (!app || app.input === 'arrows') return swipeKeys(swipe, dx, dy, (key) => this.key(key));
     // many small steps arrive each second: add them up and send one wheel turn a frame
     wheel.dx += dx; wheel.dy += dy;
     if (wheel.queued) return;
@@ -245,9 +248,32 @@ function announce() {
   for (const c of clients) if (c.ok && c.ws.readyState === 1) c.ws.send(msg);
 }
 
+// Each phone is a player: 1 for the first, 2 for the next, and so on. Everywhere
+// but in the games all phones steer the same screen. In a game, player 1 keeps the
+// arrows and the pointer, and what the others do is handed to the game with their
+// number, so it can give each of them something of their own to move.
+function seat(c) {
+  if (c.player) return;
+  const taken = new Set([...clients].map((o) => o.player));
+  c.player = 1;
+  while (taken.has(c.player)) c.player++;
+  c.swipe = { x: 0, y: 0, at: 0 };
+  players();
+}
+function players() {
+  const count = [...clients].filter((c) => c.player).length;
+  for (const c of clients) if (c.player && c.ws.readyState === 1) c.ws.send(JSON.stringify({ t: 'players', you: c.player, count }));
+}
+function leave(c) {
+  clients.delete(c);
+  if (c.player) players();
+}
+const toGame = (player, what) => browser.fire('Runtime.evaluate', { expression: 'window.__tvboxInput && window.__tvboxInput(' + JSON.stringify({ player, ...what }) + ')' });
+
 function welcome(c, token) {
   c.ok = true;
-  c.ws.send(JSON.stringify({ t: 'welcome', name: NAME, token, settings, apps: APPS.map(({ id, name, note, colour, input, icon }) => ({ id, name, note, colour, input, icon })) }));
+  seat(c);
+  c.ws.send(JSON.stringify({ t: 'welcome', name: NAME, token, settings, player: c.player, apps: APPS.map(({ id, name, note, colour, input, icon }) => ({ id, name, note, colour, input, icon })) }));
   c.ws.send(JSON.stringify(publicState()));
 }
 
@@ -271,6 +297,16 @@ function onMessage(c, raw) {
   if (!c.ok) return;
 
   const n = (v) => (Number.isFinite(v) ? Math.max(-4000, Math.min(4000, v)) : 0);
+  seat(c);
+  if (state.app === 'games' && c.player > 1) {
+    switch (m.t) {
+      case 'move': return toGame(c.player, { type: 'move', dx: n(m.dx), dy: n(m.dy) });
+      case 'click': return toGame(c.player, { type: 'click' });
+      case 'key': return typeof m.key === 'string' && toGame(c.player, { type: 'key', key: m.key.slice(0, 20) });
+      case 'scroll': return swipeKeys(c.swipe, n(m.dx), n(m.dy), (key) => toGame(c.player, { type: 'key', key }));
+      case 'text': return;
+    }
+  }
   switch (m.t) {
     case 'move': return screenApi.move(n(m.dx), n(m.dy));
     case 'click': return screenApi.click();
@@ -307,7 +343,7 @@ function handle(req, res) {
     // the home screen asks these; nothing outside the box may
     if (!isLocal(req)) return json(403, { error: 'only from the box itself' });
     if (url.pathname === '/api/apps') return json(200, APPS.map(({ id, name, note, colour, input, icon }) => ({ id, name, note, colour, input, icon })));
-    if (url.pathname === '/api/info') return json(200, { name: NAME, settings, tv: { power: tv.power, real: tv.real }, code: pairCode, lan: lanOn, port: LAN_PORT, addresses: addresses(), remotes: [...clients].filter((c) => c.ok).length });
+    if (url.pathname === '/api/info') return json(200, { name: NAME, settings, tv: { power: tv.power, real: tv.real }, code: pairCode, lan: lanOn, port: LAN_PORT, addresses: addresses(), remotes: [...clients].filter((c) => c.ok).length, players: [...clients].filter((c) => c.player).map((c) => c.player).sort() });
     if (url.pathname === '/api/weather') return weather.get().then((w) => json(200, w), () => json(200, {}));
     if (url.pathname === '/api/home') return screenApi.home().then(() => json(200, { ok: true }), () => json(500, { ok: false }));
     if (url.pathname === '/api/media/list') { const l = media.list(url.searchParams.get('path')); return json(l ? 200 : 404, l || { error: 'not found' }); }
@@ -342,8 +378,8 @@ function upgrade(req, socket, head) {
     clients.add(c);
     // one bad message must not stop the box
     ws.on('message', (raw) => { try { onMessage(c, raw); } catch (e) { console.error('Message dropped: ' + e.message); } });
-    ws.on('close', () => clients.delete(c));
-    ws.on('error', () => clients.delete(c));
+    ws.on('close', () => leave(c));
+    ws.on('error', () => leave(c));
   });
 }
 

@@ -5,7 +5,7 @@ const tiles = document.getElementById('tiles');
 
 async function load() {
   const apps = await (await fetch('/api/apps')).json();
-  document.body.style.setProperty('--across', Math.min(Math.max(apps.length, 4), 5));
+  document.body.style.setProperty('--across', Math.min(Math.max(apps.length, 4), 6));
   document.getElementById('count').textContent = 'Apps / ' + String(apps.length).padStart(2, '0');
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
   tiles.replaceChildren(...apps.map((app, i) => {
