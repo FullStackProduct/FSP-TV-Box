@@ -24,6 +24,7 @@ import android.widget.PopupMenu
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
@@ -58,6 +59,7 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
     private var up = false
     private var lag = -1L
     private var screen = JSONObject()   // how the TV's home screen looks, as the box last told us
+    private var pendingLink: String? = null   // shared from another app, waiting for the connection
     private var pointerOn = false
     private var boxTyping = false
     private var typed = ""          // what the phone has sent to the field on the TV so far
@@ -101,11 +103,13 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
         setUpRemote()
 
         box = savedBox()
+        shared(intent)
         if (!pairFrom(intent?.data)) box?.let { open(it) } ?: showPairing()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        shared(intent)
         pairFrom(intent.data)
     }
 
@@ -335,7 +339,7 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
     private fun screenSettings() {
         val view = layoutInflater.inflate(R.layout.screen_settings, null)
 
-        fun choices(rowId: Int, key: String, options: List<Pair<String, Int>>) {
+        fun choices(rowId: Int, key: String, options: List<Pair<Any, Int>>) {
             val row = view.findViewById<LinearLayout>(rowId)
             val chips = options.map { (value, label) ->
                 (layoutInflater.inflate(R.layout.chip, row, false) as TextView).also { chip ->
@@ -345,7 +349,7 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
                 }
             }
             fun mark() = chips.forEach {
-                it.isSelected = it.tag == screen.optString(key)
+                it.isSelected = it.tag == screen.opt(key)
                 it.setTextColor(getColor(if (it.isSelected) R.color.ink else R.color.key_text))
             }
             chips.forEach { chip ->
@@ -365,6 +369,7 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
 
         choices(R.id.layouts, "layout", listOf("tiles" to R.string.layout_tiles, "compact" to R.string.layout_compact, "list" to R.string.layout_list))
         choices(R.id.backgrounds, "background", listOf("grid" to R.string.bg_grid, "plain" to R.string.bg_plain, "black" to R.string.bg_black, "aurora" to R.string.bg_aurora))
+        choices(R.id.savers, "screensaver", listOf(0 to R.string.saver_off, 2 to R.string.saver_2, 5 to R.string.saver_5, 15 to R.string.saver_15))
         switch(R.id.branding, "branding")
         switch(R.id.clock, "clock")
         switch(R.id.weather, "weather")
@@ -412,6 +417,31 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
             lag >= 0 -> getString(R.string.connected) + "  " + lag + " ms"
             else -> getString(R.string.connected)
         }
+    }
+
+    // ---- a link shared from another app ----
+
+    /** Picks the web address out of what another app shared. It is sent as soon as the box is connected. */
+    private fun shared(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND) return
+        val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+        intent.action = null   // so turning the phone does not send it a second time
+        val url = Regex("https?://\\S+").find(text)?.value
+        if (url == null) {
+            Toast.makeText(this, R.string.no_link, Toast.LENGTH_SHORT).show()
+            return
+        }
+        pendingLink = url
+        sendLink()
+    }
+
+    private fun sendLink() {
+        val url = pendingLink ?: return
+        if (!up) return
+        pendingLink = null
+        link?.show(url)
+        haptics.click()
+        Toast.makeText(this, R.string.sent_to_tv, Toast.LENGTH_SHORT).show()
     }
 
     // ---- where the phone is, for the weather on the TV ----
@@ -470,7 +500,7 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
         note(getString(R.string.denied))
     }
 
-    override fun onUp() { up = true; showStatus(); sharePlace() }
+    override fun onUp() { up = true; showStatus(); sharePlace(); sendLink() }
 
     override fun onDown() { up = false; lag = -1; showStatus() }
 

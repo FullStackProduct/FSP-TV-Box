@@ -28,6 +28,15 @@
     "icon": "brave.svg"
   },
   {
+    "id": "media",
+    "name": "Media",
+    "note": "Films, music and photos from USB",
+    "url": "/apps/media/",
+    "colour": "#F5F1E8",
+    "input": "arrows",
+    "icon": "media.svg"
+  },
+  {
     "id": "targets",
     "name": "Targets",
     "note": "A pointer game",

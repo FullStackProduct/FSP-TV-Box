@@ -1,0 +1,68 @@
+/* The media app: a list of what is on the USB drives, and a player. Sizes are in vw
+   so it looks the same on any 16:9 screen. */
+
+@font-face { font-family: Archivo; font-weight: 800; src: url(/home/fonts/archivo-latin-800-normal.woff2) format("woff2"); }
+@font-face { font-family: Archivo; font-weight: 900; src: url(/home/fonts/archivo-latin-900-normal.woff2) format("woff2"); }
+@font-face { font-family: Inter; font-weight: 400; src: url(/home/fonts/inter-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: Inter; font-weight: 600; src: url(/home/fonts/inter-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "DM Mono"; font-weight: 500; src: url(/home/fonts/dm-mono-latin-500-normal.woff2) format("woff2"); }
+
+:root {
+  --ink: #0E1220; --ink-2: #1B2236; --line: #2A3350; --paper: #F5F1E8; --grey: #8A93A6;
+  --mech: #FF5A1F; --elec: #14C8A0; --code: #2F80FF; --spark: #FFC533;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background:
+    radial-gradient(var(--ink-2) 0.08vw, transparent 0.09vw) 0 0 / 1.6vw 1.6vw,
+    radial-gradient(120vw 70vw at 18% -10%, #1A2340 0%, transparent 60%),
+    var(--ink);
+  color: var(--paper);
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  display: flex; flex-direction: column;
+  padding: 3.4vw 5vw 0;
+  overflow: hidden; cursor: none; user-select: none;
+}
+.label { font-family: "DM Mono", Consolas, monospace; font-weight: 500; font-size: 0.82vw; letter-spacing: 0.16em; text-transform: uppercase; color: var(--grey); }
+header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 1.8vw; }
+h1 { font-family: Archivo, sans-serif; font-weight: 900; font-size: 3vw; letter-spacing: -0.02em; margin: 0.5vw 0 0; line-height: 1.05; }
+
+main { flex: 1; overflow: hidden; padding: 0.6vw 0.6vw 3vw; margin: 0 -0.6vw; scroll-behavior: smooth; }
+.item {
+  width: 100%; height: 4.6vw; margin-bottom: 0.6vw;
+  display: flex; align-items: center; gap: 1.3vw; padding: 0 1.5vw;
+  border: 0.1vw solid var(--line); border-radius: 0.5vw;
+  background: linear-gradient(180deg, #232C46 0%, #171D30 100%);
+  box-shadow: 0 0.1vw 0 rgba(255, 255, 255, 0.06) inset, 0 0.4vw 0.8vw rgba(0, 0, 0, 0.3);
+  color: inherit; font: inherit; text-align: left; cursor: none; outline: none;
+  transition: transform 0.12s ease-out, border-color 0.12s;
+}
+.item svg { width: 1.9vw; height: 1.9vw; flex: none; fill: none; stroke: var(--c); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.item b { font-weight: 600; font-size: 1.3vw; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .label { flex: none; }
+.item:focus { transform: translateX(0.5vw); border-color: var(--c); box-shadow: 0 0 0 0.14vw var(--c), 0 0.9vw 1.6vw rgba(0, 0, 0, 0.45); }
+
+.empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.empty[hidden] { display: none; }
+.empty h2 { font-family: Archivo, sans-serif; font-weight: 900; font-size: 3vw; letter-spacing: -0.02em; margin: 0 0 0.8vw; }
+.empty p { font-size: 1.3vw; color: var(--grey); margin: 0; max-width: 40vw; line-height: 1.45; }
+
+.player { position: fixed; inset: 0; background: #000; z-index: 5; }
+.player[hidden] { display: none; }
+.player video, .player img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.player [hidden] { display: none; }
+.sound { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.sound svg { width: 14vw; height: 14vw; fill: none; stroke: var(--elec); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.bar {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 6vw 5vw 3vw;
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.85));
+  transition: opacity 0.3s; will-change: opacity;
+}
+.bar.away { opacity: 0; }
+.name { font-family: Archivo, sans-serif; font-weight: 800; font-size: 1.9vw; letter-spacing: -0.01em; margin-bottom: 1.1vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row { display: flex; align-items: center; gap: 1.2vw; }
+.row .label { color: var(--paper); font-size: 0.95vw; letter-spacing: 0.06em; }
+.track { flex: 1; height: 0.4vw; border-radius: 0.2vw; background: rgba(255, 255, 255, 0.22); overflow: hidden; }
+.done { height: 100%; width: 100%; background: var(--mech); transform-origin: left; transform: scaleX(0); }
+.note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 1.5vw; color: var(--grey); text-align: center; padding: 0 20vw; line-height: 1.45; }

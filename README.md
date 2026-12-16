@@ -86,6 +86,30 @@ Bravia Sync or Simplink. Not tried on a real TV yet.
 
 In the simulation there is no TV to switch, so the home screen goes dark instead.
 
+## Send to TV
+
+Use "Share" in any app on the phone and pick **Send to TV**. A link in what was
+shared opens on the TV, steered with the pointer. Only web addresses are opened.
+
+## Films, music and photos from USB
+
+The **Media** tile lists what is on the sticks and drives plugged into the box
+and plays it. Up and down move, OK opens, back goes up a folder. While something
+plays, OK pauses and left and right skip ten seconds.
+
+The box looks where Linux mounts drives (`/media`, `/run/media`, `/mnt`). Other
+folders can be named with `--media` or `TVBOX_MEDIA`. In the simulation, put
+files in `.local/media/` to try it. What plays is what the browser can play:
+MP4 and WebM are safe, MKV and AVI depend on what is inside them.
+
+## Screensaver
+
+When nothing has been touched for a while on the home screen, the screen goes
+dark and shows the time and the weather, which move now and then. If a drive has
+a folder called `Photos` or `Pictures` at its top, those are shown instead, one
+after the other. Any touch on the phone ends it. How long it waits is set in the
+app under **TV screen**.
+
 ## Weather
 
 The home screen shows the weather in the bottom left corner. The app asks once

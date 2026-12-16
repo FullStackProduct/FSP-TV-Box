@@ -33,6 +33,12 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="tvbox" android:host="pair" />
             </intent-filter>
+            <!-- "Share" in another app: a link is opened on the TV -->
+            <intent-filter android:label="@string/send_to_tv">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
         </activity>
 
         <activity

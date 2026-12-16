@@ -53,6 +53,25 @@
         android:layout_marginEnd="-8dp"
         android:orientation="horizontal" />
 
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:fontFamily="monospace"
+        android:letterSpacing="0.12"
+        android:text="@string/screensaver"
+        android:textAllCaps="true"
+        android:textColor="@color/grey"
+        android:textSize="12sp" />
+
+    <LinearLayout
+        android:id="@+id/savers"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:layout_marginEnd="-8dp"
+        android:orientation="horizontal" />
+
     <Switch
         android:id="@+id/branding"
         android:layout_width="match_parent"

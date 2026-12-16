@@ -5,6 +5,7 @@ const tiles = document.getElementById('tiles');
 
 async function load() {
   const apps = await (await fetch('/api/apps')).json();
+  document.body.style.setProperty('--across', Math.min(Math.max(apps.length, 4), 5));
   document.getElementById('count').textContent = 'Apps / ' + String(apps.length).padStart(2, '0');
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
   tiles.replaceChildren(...apps.map((app, i) => {
@@ -32,6 +33,7 @@ guide.addEventListener('click', () => showGuide(false));
 // arrow keys move between tiles, Enter opens. Down from the tiles goes to the ? in the corner.
 let lastTile = null;
 document.addEventListener('keydown', (e) => {
+  if (saverOn()) return;
   if (!guide.hidden) { e.preventDefault(); showGuide(false); return; }
   const all = [...tiles.children];
   const i = all.indexOf(document.activeElement);
@@ -39,7 +41,7 @@ document.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); (lastTile || all[all.length - 1]).focus(); }
     return;
   }
-  const across = { tiles: 4, compact: 6, list: 1 }[document.body.dataset.layout] || 4;
+  const across = { tiles: +getComputedStyle(document.body).getPropertyValue('--across') || 4, compact: 6, list: 1 }[document.body.dataset.layout] || 4;
   const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: across, ArrowUp: -across }[e.key];
   if (!step) return;
   e.preventDefault();
@@ -53,6 +55,8 @@ function clock() {
   const now = new Date();
   document.getElementById('time').textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
   document.getElementById('date').textContent = now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
+  document.getElementById('saver-time').textContent = document.getElementById('time').textContent;
+  document.getElementById('saver-date').textContent = document.getElementById('date').textContent;
 }
 
 // ---- weather
@@ -135,6 +139,7 @@ async function weather() {
       </div>`;
     document.getElementById('w-place').textContent = w.place || '';
     box.hidden = false;
+    $saverWeather.textContent = Math.round(w.now.temp) + '°  ' + sky(w.now.code)[1] + (w.place ? '  ·  ' + w.place : '');
   } catch (e) { /* try again next time */ }
 }
 
@@ -147,7 +152,79 @@ function look(s) {
   b.classList.toggle('no-brand', !s.branding);
   b.classList.toggle('no-clock', !s.clock);
   b.classList.toggle('no-weather', !s.weather);
+  saverAfter = (s.screensaver ?? 5) * 60 * 1000;
 }
+
+// ---- screensaver
+
+const saver = document.getElementById('saver');
+const card = document.getElementById('saver-card');
+const $saverWeather = document.getElementById('saver-weather');
+const frames = [document.getElementById('photoA'), document.getElementById('photoB')];
+let saverAfter = 5 * 60 * 1000;   // how long nothing may happen before it starts; 0 is never
+let lastTouch = Date.now();
+let saverTimer = 0;
+const saverOn = () => !saver.hidden;
+
+// the card fades out, moves somewhere else and fades in again
+function moveCard() {
+  card.classList.add('away');
+  setTimeout(() => {
+    const x = Math.random() * (innerWidth - card.offsetWidth - innerWidth * 0.1) + innerWidth * 0.05;
+    const y = Math.random() * (innerHeight - card.offsetHeight - innerHeight * 0.16) + innerHeight * 0.08;
+    card.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    card.classList.remove('away');
+  }, 1300);
+}
+
+async function startSaver() {
+  let photos = [];
+  try { photos = await (await fetch('/api/media/photos')).json(); } catch (e) { /* none */ }
+  saver.classList.toggle('photos', photos.length > 0);
+  saver.hidden = false;
+  clock();
+  if (photos.length) {
+    photos.sort(() => Math.random() - 0.5);
+    let n = 0;
+    const next = () => {
+      const front = frames[n % 2], back = frames[(n + 1) % 2];
+      const url = '/media/file?path=' + encodeURIComponent(photos[n % photos.length]);
+      const img = new Image();
+      img.onload = () => { front.style.backgroundImage = `url("${url}")`; front.classList.add('on'); back.classList.remove('on'); };
+      img.src = url;
+      n++;
+    };
+    next();
+    saverTimer = setInterval(next, 12000);
+  } else {
+    card.style.transform = `translate(${Math.round(innerWidth * 0.3)}px, ${Math.round(innerHeight * 0.38)}px)`;
+    saverTimer = setInterval(moveCard, 40000);
+  }
+}
+
+function stopSaver() {
+  saver.hidden = true;
+  clearInterval(saverTimer);
+  frames.forEach((f) => { f.classList.remove('on'); f.style.backgroundImage = ''; });
+  card.classList.remove('away');
+  card.style.transform = '';
+}
+
+// Anything the phone does ends it, and that touch does nothing else.
+for (const type of ['keydown', 'mousemove', 'mousedown', 'click', 'wheel']) {
+  window.addEventListener(type, (e) => {
+    lastTouch = Date.now();
+    if (!saverOn()) return;
+    stopSaver();
+    e.stopPropagation();
+    if (type !== 'mousemove') e.preventDefault();
+  }, { capture: true, passive: false });
+}
+setInterval(() => {
+  const quiet = document.getElementById('wait').hidden && document.getElementById('standby').hidden;
+  if (!saverOn() && saverAfter && quiet && Date.now() - lastTouch > saverAfter) startSaver();
+}, 5000);
+if (location.hash === '#saver') startSaver();   // to look at it without waiting
 
 let lastRemotes = -1;
 async function info() {

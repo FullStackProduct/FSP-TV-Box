@@ -55,7 +55,7 @@ header { display: flex; justify-content: space-between; align-items: flex-start;
 main { flex: 1; display: flex; flex-direction: column; justify-content: center; }
 #count { margin-bottom: 1.2vw; }
 
-.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.2vw; }
+.tiles { display: grid; grid-template-columns: repeat(var(--across, 4), 1fr); gap: 1.2vw; }
 .tile {
   position: relative;
   height: 17vw;
@@ -237,3 +237,30 @@ body[data-layout="list"] .tile:hover, body[data-layout="list"] .tile:focus { tra
 .standby { position: fixed; inset: 0; z-index: 9; background: #000; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 3vw; }
 .standby[hidden] { display: none; }
 .standby .label { color: #2A3350; }
+
+/* ---- the screensaver ----
+   Without photos: the mark, the time and the weather, which move to a new spot now
+   and then so nothing sits still on the screen. With a Photos folder on a USB
+   drive: those pictures, one after the other, with the time in a corner. */
+.saver { position: fixed; inset: 0; z-index: 8; background: #000; overflow: hidden; }
+.saver[hidden] { display: none; }
+.saver-card {
+  position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 2.4vw;
+  transition: opacity 1.2s; will-change: opacity, transform;
+}
+.saver-card.away { opacity: 0; }
+.saver .logo { width: 7vw; height: 8.65vw; animation-duration: 8s; }
+.saver-time { font-family: Archivo, sans-serif; font-weight: 900; font-size: 7vw; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.saver-card .label { margin-top: 0.9vw; font-size: 0.95vw; }
+.saver-weather { color: var(--paper); }
+.saver-photo {
+  position: absolute; inset: 0; background: center / contain no-repeat #000;
+  opacity: 0; transition: opacity 1.6s; will-change: opacity, transform;
+}
+.saver-photo.on { opacity: 1; animation: drift 14s linear forwards; }
+@keyframes drift { from { transform: scale(1); } to { transform: scale(1.06); } }
+/* with photos the card is small and sits in a corner */
+.saver.photos .saver-card { left: auto; top: auto; right: 4vw; bottom: 3.4vw; transform: none !important; gap: 0; text-align: right; text-shadow: 0 0.2vw 1vw rgba(0, 0, 0, 0.8); }
+.saver.photos .logo, .saver.photos .saver-weather { display: none; }
+.saver.photos .saver-time { font-size: 3.4vw; }
+.no-brand .saver .logo { display: none; }

@@ -165,6 +165,7 @@ class BoxLink(private var box: Box, private val listener: Listener) {
     fun place(lat: Double, lon: Double, name: String) = send(JSONObject().put("t", "place").put("lat", lat).put("lon", lon).put("name", name))
     fun set(key: String, value: Any) = send(JSONObject().put("t", "set").put("key", key).put("value", value))
     fun tv(power: String) = send(JSONObject().put("t", "tv").put("power", power))
+    fun show(url: String) = send(JSONObject().put("t", "show").put("url", url))
     fun click() = say("click")
     fun home() = say("home")
     fun back() = say("back")

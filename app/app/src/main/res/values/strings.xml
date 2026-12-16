@@ -48,4 +48,12 @@
     <string name="show_weather">Weather</string>
     <string name="tv_on">Turn the TV on</string>
     <string name="tv_off">Turn the TV off</string>
+    <string name="send_to_tv">Send to TV</string>
+    <string name="sent_to_tv">Sent to the TV</string>
+    <string name="no_link">There is no link in that to send.</string>
+    <string name="screensaver">Screensaver after</string>
+    <string name="saver_off">Never</string>
+    <string name="saver_2">2 min</string>
+    <string name="saver_5">5 min</string>
+    <string name="saver_15">15 min</string>
 </resources>

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Media</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="media.css">
+</head>
+<body>
+<header>
+  <div>
+    <div class="label" id="where">USB</div>
+    <h1 id="title">Media</h1>
+  </div>
+  <div class="label" id="count"></div>
+</header>
+
+<main id="list"></main>
+
+<div class="empty" id="empty" hidden>
+  <h2 id="empty-title">Nothing plugged in</h2>
+  <p id="empty-text">Put a USB stick or drive with films, music or photos in the box's USB port.</p>
+</div>
+
+<!-- playing a film or a song, or looking at a photo -->
+<div class="player" id="player" hidden>
+  <video id="video"></video>
+  <img id="photo" alt="">
+  <div class="sound" id="sound"><svg viewBox="0 0 48 48"><path d="M18 34V12l20-4v22"/><circle cx="13" cy="34" r="5"/><circle cx="33" cy="30" r="5"/></svg></div>
+  <div class="bar" id="bar">
+    <div class="name" id="name"></div>
+    <div class="row">
+      <span class="label" id="now">0:00</span>
+      <div class="track"><div class="done" id="done"></div></div>
+      <span class="label" id="total">0:00</span>
+    </div>
+  </div>
+  <div class="note" id="note" hidden></div>
+</div>
+
+<script src="media.js"></script>
+</body>
+</html>

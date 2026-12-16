@@ -19,6 +19,7 @@ const { WebSocketServer } = require('ws');
 const qrcode = require('qrcode-generator');
 const { Weather } = require('./weather');
 const { Tv } = require('./tv');
+const { Media } = require('./media');
 const { Browser, defaultProfile } = require('./browser');
 
 const args = process.argv.slice(2);
@@ -36,6 +37,10 @@ const REF_WIDTH = 1920;   // the phone sends pointer movement as if the screen w
 
 const APPS = JSON.parse(fs.readFileSync(path.join(__dirname, 'apps.json'), 'utf8'));
 const INJECT = fs.readFileSync(path.join(__dirname, 'inject.js'), 'utf8');
+
+// A link sent from the phone is treated as an app of its own, steered with the pointer.
+const LINK = { id: 'link', input: 'pointer' };
+const currentApp = () => (state.app === LINK.id ? LINK : APPS.find((a) => a.id === state.app));
 
 // ---------------------------------------------------------------- the screen
 
@@ -97,6 +102,18 @@ const screenApi = {
     await browser.send('Page.navigate', { url: HOME });
   },
 
+  // a web address sent from the phone
+  async showLink(address) {
+    let url;
+    try { url = new URL(String(address)); } catch (e) { return false; }
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+    state.app = LINK.id;
+    await browser.send('Emulation.setUserAgentOverride', { userAgent: defaultAgent });
+    await browser.send('Page.navigate', { url: url.href });
+    if (tv.power === 'off') tv.set('on').then(announce, () => {});   // sending something to a TV that is off turns it on
+    return true;
+  },
+
   async open(id) {
     const app = APPS.find((a) => a.id === id);
     if (!app) return false;
@@ -107,7 +124,7 @@ const screenApi = {
   },
 
   back() {
-    const app = APPS.find((a) => a.id === state.app);
+    const app = currentApp();
     // on the home screen there is nowhere to go back to: Escape closes the guide if it is open
     if (!app || app.input === 'arrows') this.key('Escape'); else browser.evaluate('history.back()').catch(() => {});
   },
@@ -147,7 +164,7 @@ const screenApi = {
   // screen and in apps steered with arrows it moves the selection instead, one step
   // for each stretch of finger travel, the way the finger went.
   scroll(dx, dy) {
-    const app = APPS.find((a) => a.id === state.app);
+    const app = currentApp();
     if (!app || app.input === 'arrows') {
       if (Date.now() - swipe.at > 400) { swipe.x = 0; swipe.y = 0; }   // a new swipe starts from nothing
       swipe.at = Date.now();
@@ -194,6 +211,7 @@ const pairCode = String(crypto.randomInt(0, 10000)).padStart(4, '0');
 const tokenFile = path.join(LOCAL, 'tokens.json');
 const weather = new Weather(LOCAL);
 const tv = new Tv();
+const media = new Media({ extra: opt('media', process.env.TVBOX_MEDIA || ''), fallback: path.join(LOCAL, 'media') });
 
 // How the home screen looks. Changed from the phone, kept between restarts.
 const settingsFile = path.join(LOCAL, 'settings.json');
@@ -201,8 +219,9 @@ const CHOICES = {
   layout: ['tiles', 'compact', 'list'],
   background: ['grid', 'plain', 'black', 'aurora'],
   branding: [true, false], clock: [true, false], weather: [true, false],
+  screensaver: [0, 2, 5, 15],   // minutes without a touch before it starts; 0 is never
 };
-const settings = { layout: 'tiles', background: 'grid', branding: true, clock: true, weather: true };
+const settings = { layout: 'tiles', background: 'grid', branding: true, clock: true, weather: true, screensaver: 5 };
 try {
   const saved = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
   for (const key of Object.keys(CHOICES)) if (CHOICES[key].includes(saved[key])) settings[key] = saved[key];
@@ -261,6 +280,7 @@ function onMessage(c, raw) {
     case 'home': return screenApi.home().catch(() => {});
     case 'back': return screenApi.back();
     case 'open': return typeof m.app === 'string' && screenApi.open(m.app).catch(() => {});
+    case 'show': return typeof m.url === 'string' && screenApi.showLink(m.url).catch(() => {});
     case 'tv': return tv.set(m.power).then(announce, () => {});
     case 'set': return setSetting(m.key, m.value);
     case 'place': return weather.setPlace(m.lat, m.lon, m.name);
@@ -289,6 +309,9 @@ function handle(req, res) {
     if (url.pathname === '/api/apps') return json(200, APPS.map(({ id, name, note, colour, input, icon }) => ({ id, name, note, colour, input, icon })));
     if (url.pathname === '/api/info') return json(200, { name: NAME, settings, tv: { power: tv.power, real: tv.real }, code: pairCode, lan: lanOn, port: LAN_PORT, addresses: addresses(), remotes: [...clients].filter((c) => c.ok).length });
     if (url.pathname === '/api/weather') return weather.get().then((w) => json(200, w), () => json(200, {}));
+    if (url.pathname === '/api/home') return screenApi.home().then(() => json(200, { ok: true }), () => json(500, { ok: false }));
+    if (url.pathname === '/api/media/list') { const l = media.list(url.searchParams.get('path')); return json(l ? 200 : 404, l || { error: 'not found' }); }
+    if (url.pathname === '/api/media/photos') return json(200, media.photos());
     if (url.pathname === '/api/pair.svg') {
       if (!lanOn || !addresses().length) { res.writeHead(404); return res.end(); }
       res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' });
@@ -297,6 +320,9 @@ function handle(req, res) {
     if (url.pathname === '/api/open') return screenApi.open(url.searchParams.get('app')).then((ok) => json(ok ? 200 : 404, { ok }), () => json(500, { ok: false }));
     return json(404, { error: 'not found' });
   }
+
+  // files from the drives go to the box's own screen only
+  if (url.pathname === '/media/file') { if (!isLocal(req)) { res.writeHead(403); return res.end(); } return media.serve(req, res, url.searchParams.get('path')); }
 
   const prefix = Object.keys(FOLDERS).find((p) => url.pathname.startsWith(p));
   if (!prefix) { res.writeHead(404); return res.end('Not found'); }
@@ -314,7 +340,8 @@ function upgrade(req, socket, head) {
   wss.handleUpgrade(req, socket, head, (ws) => {
     const c = { ws, ok: isLocal(req) };
     clients.add(c);
-    ws.on('message', (raw) => onMessage(c, raw));
+    // one bad message must not stop the box
+    ws.on('message', (raw) => { try { onMessage(c, raw); } catch (e) { console.error('Message dropped: ' + e.message); } });
     ws.on('close', () => clients.delete(c));
     ws.on('error', () => clients.delete(c));
   });
