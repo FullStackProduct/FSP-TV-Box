@@ -63,7 +63,8 @@ Start the app and scan the code on the TV. After that it reconnects by itself.
 The remote is one big square pad, made to be used without looking down:
 
 - Tap near an edge to move that way. Tap the middle for OK.
-- Swipe to scroll.
+- Swipe to scroll. On the home screen and in apps steered with arrows, a swipe
+  moves the selection instead.
 - Hold a finger still for back.
 - **Pointer** turns the phone into a pointer you aim by moving it. While it is
   on, OK clicks where the pointer is. Its speed, and how much hand shake

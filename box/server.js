@@ -41,6 +41,9 @@ const INJECT = fs.readFileSync(path.join(__dirname, 'inject.js'), 'utf8');
 const browser = new Browser({ port: DEBUG_PORT });
 const state = { app: null, url: '', title: '', typing: false, screen: { w: 1920, h: 1080 } };
 const pointer = { x: 960, y: 540, dx: 0, dy: 0, queued: false };
+const wheel = { dx: 0, dy: 0, queued: false };
+const swipe = { x: 0, y: 0, at: 0 };
+const SWIPE_STEP = 220;   // how much swipe, in the phone's scroll units, moves the selection one step
 let defaultAgent = '';
 
 // keys the phone can send: name -> [key code, code name, text it types]
@@ -139,8 +142,34 @@ const screenApi = {
     this.show();
   },
 
+  // A swipe on the phone. On pages steered with the pointer it scrolls. On the home
+  // screen and in apps steered with arrows it moves the selection instead, one step
+  // for each stretch of finger travel, the way the finger went.
   scroll(dx, dy) {
-    browser.fire('Input.dispatchMouseEvent', { type: 'mouseWheel', x: Math.round(pointer.x), y: Math.round(pointer.y), deltaX: dx, deltaY: dy });
+    const app = APPS.find((a) => a.id === state.app);
+    if (!app || app.input === 'arrows') {
+      if (Date.now() - swipe.at > 400) { swipe.x = 0; swipe.y = 0; }   // a new swipe starts from nothing
+      swipe.at = Date.now();
+      swipe.x += dx; swipe.y += dy;
+      const along = Math.abs(swipe.x) > Math.abs(swipe.y) ? 'x' : 'y';
+      while (Math.abs(swipe[along]) >= SWIPE_STEP) {
+        const forward = swipe[along] > 0;   // the phone sends where the page should go, the opposite of the finger
+        this.key(along === 'x' ? (forward ? 'ArrowLeft' : 'ArrowRight') : (forward ? 'ArrowUp' : 'ArrowDown'));
+        swipe[along] -= forward ? SWIPE_STEP : -SWIPE_STEP;
+        swipe[along === 'x' ? 'y' : 'x'] = 0;
+      }
+      return;
+    }
+    // many small steps arrive each second: add them up and send one wheel turn a frame
+    wheel.dx += dx; wheel.dy += dy;
+    if (wheel.queued) return;
+    wheel.queued = true;
+    setTimeout(() => {
+      wheel.queued = false;
+      const turn = { deltaX: wheel.dx, deltaY: wheel.dy };
+      wheel.dx = 0; wheel.dy = 0;
+      browser.fire('Input.dispatchMouseEvent', { type: 'mouseWheel', x: Math.round(pointer.x), y: Math.round(pointer.y), ...turn });
+    }, 16);
   },
 
   key(name) {

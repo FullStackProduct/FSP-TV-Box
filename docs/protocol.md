@@ -18,7 +18,7 @@ Two ways in:
 | `{"t":"hello","token":"..."}` | Come back with the token from an earlier pairing. |
 | `{"t":"move","dx":12.5,"dy":-3}` | Move the pointer. Distances are in pixels of a screen 1920 wide; the box scales them. |
 | `{"t":"click"}` | Click where the pointer is. |
-| `{"t":"scroll","dx":0,"dy":120}` | Scroll under the pointer. Positive `dy` scrolls down. |
+| `{"t":"scroll","dx":0,"dy":120}` | A swipe. Scrolls under the pointer; positive `dy` scrolls down. On the home screen and in apps steered with arrows it moves the selection instead, the way the finger went. |
 | `{"t":"key","key":"ArrowLeft"}` | Press a key: the arrows, `Enter`, `Escape`, `Backspace`, `Tab`, a space, a letter or a digit. |
 | `{"t":"text","text":"hello"}` | Type text into the selected field. |
 | `{"t":"home"}` | Go to the home screen. |
