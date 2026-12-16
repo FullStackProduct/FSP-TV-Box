@@ -26,6 +26,45 @@
 
   if (window.top !== window) return;
 
+  // YouTube's TV layout picks thumbnails made for a small tile and stretches them, which
+  // looks grainy on a large screen. Each one is swapped for the 720p picture of the same
+  // video once that has loaded. Videos without one keep what they had.
+  if (location.hostname === 'www.youtube.com' && location.pathname.startsWith('/tv')) {
+    const SMALL = /i\.ytimg\.com\/vi(?:_webp)?\/([\w-]{11})\/(?:hq|mq|sd)default(_[a-z0-9_]+)?\.(?:jpg|webp)/;
+    const better = new Map();    // small address -> large address, or '' when there is none
+    const waiting = new Map();   // small address -> tiles showing it while the large one loads
+    const sharpen = (el) => {
+      const now = el.style && el.style.backgroundImage;
+      if (!now || now.indexOf('ytimg.com/vi') < 0) return;
+      const known = better.get(now);
+      if (known !== undefined) { if (known) el.style.backgroundImage = known; return; }
+      if (waiting.has(now)) { waiting.get(now).push(el); return; }
+      const m = now.match(SMALL);
+      if (!m) return;
+      waiting.set(now, [el]);
+      const large = 'url("https://i.ytimg.com/vi/' + m[1] + '/hq720' + (m[2] || '') + '.jpg")';
+      const img = new Image();
+      const done = (ok) => {
+        better.set(now, ok ? large : '');
+        for (const tile of waiting.get(now)) if (ok && tile.style.backgroundImage === now) tile.style.backgroundImage = large;
+        waiting.delete(now);
+      };
+      img.onload = () => done(img.naturalWidth >= 640);
+      img.onerror = () => done(false);
+      img.src = large.slice(5, -2);
+    };
+    new MutationObserver((changes) => {
+      for (const c of changes) {
+        if (c.type === 'attributes') sharpen(c.target);
+        else for (const n of c.addedNodes) {
+          if (n.nodeType !== 1) continue;
+          sharpen(n);
+          for (const el of n.querySelectorAll('[style*="ytimg"]')) sharpen(el);
+        }
+      }
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['style'] });
+  }
+
   // films: when a large video starts, tell the service. For apps that ask for it, the
   // service answers by calling __tvboxFill, which makes the player cover the whole page,
   // so the site's menus are not left around the picture. The player around the video is

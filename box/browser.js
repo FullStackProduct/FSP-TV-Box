@@ -56,6 +56,7 @@ class Browser {
     set(['profile', 'default_content_setting_values', 'geolocation'], 2);
     set(['profile', 'exit_type'], 'Normal');   // no "restore pages?" after the power was pulled
     set(['profile', 'exited_cleanly'], true);
+    set(['session', 'restore_on_startup'], 5);   // start empty, not with the pages of last time
     set(['browser', 'check_default_browser'], false);
     set(['brave', 'p3a', 'enabled'], false);
     set(['brave', 'wallet', 'show_wallet_icon_on_toolbar'], false);
@@ -135,6 +136,13 @@ class Browser {
       if (!target) await sleep(200);
     }
     if (!target) throw new Error('The browser did not start its control channel on port ' + this.port);
+    // the box shows one page. Any other one, restored or opened by a site, is closed.
+    try {
+      const list = await (await fetch('http://127.0.0.1:' + this.port + '/json/list')).json();
+      for (const t of list) {
+        if (t.type === 'page' && t.id !== target.id) await fetch('http://127.0.0.1:' + this.port + '/json/close/' + t.id).catch(() => {});
+      }
+    } catch (e) { /* nothing else open */ }
     await new Promise((resolve, reject) => {
       const ws = new WebSocket(target.webSocketDebuggerUrl);
       ws.addEventListener('open', resolve);
