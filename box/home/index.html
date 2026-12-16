@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="home.css">
+</head>
+<body>
+<header>
+  <div class="name" id="name">TV box</div>
+  <div class="clock"><span id="time"></span><span id="date"></span></div>
+</header>
+
+<main>
+  <h1>What do you want to watch?</h1>
+  <div class="tiles" id="tiles"></div>
+</main>
+
+<footer>
+  <div class="pair" id="pair" hidden>
+    <img id="qr" alt="Pairing code">
+    <div>
+      <b>Pair your phone</b>
+      <span>Open the TV box app and scan this code.</span>
+      <span class="by-hand" id="byhand"></span>
+    </div>
+  </div>
+  <div class="remote" id="remote"></div>
+  <div class="hint" id="hint">Point the phone and tap, or use the arrows</div>
+</footer>
+
+<script src="home.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Full Stack Products colours -->
+    <color name="ink">#0E1220</color>
+    <color name="ink_deep">#0B0E18</color>
+    <color name="ink2">#1B2236</color>
+    <color name="ink3">#2A3350</color>
+    <color name="paper">#F5F1E8</color>
+    <color name="grey">#8A93A6</color>
+    <color name="mech">#FF5A1F</color>
+    <color name="elec">#14C8A0</color>
+    <color name="code">#2F80FF</color>
+    <color name="spark">#FFC533</color>
+</resources>

@@ -1,0 +1,165 @@
+package au.com.fullstackproducts.tvbox
+
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import org.json.JSONObject
+import java.security.MessageDigest
+import java.security.cert.CertificateException
+import java.security.cert.X509Certificate
+import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLContext
+import javax.net.ssl.X509TrustManager
+
+/** Where a box is and how this phone proves itself to it. */
+data class Box(
+    val host: String,
+    val port: Int,
+    val fingerprint: String,   // SHA-256 of the box's certificate, from the code on the TV. Empty when typed by hand.
+    val name: String,
+    val token: String = "",
+    val code: String = "",
+)
+
+/**
+ * The connection to the box: one WebSocket carrying small JSON messages.
+ * The messages are listed in docs/protocol.md.
+ *
+ * The box makes its own certificate, so the usual checks do not apply. Instead the
+ * app only accepts the certificate whose fingerprint was in the scanned code.
+ */
+class BoxLink(private var box: Box, private val listener: Listener) {
+
+    interface Listener {
+        fun onPaired(box: Box)
+        fun onDenied()
+        fun onUp()
+        fun onDown()
+        fun onState(app: String?, typing: Boolean)
+        fun onLag(ms: Long)
+    }
+
+    private val main = Handler(Looper.getMainLooper())
+    private var socket: WebSocket? = null
+    private var ready = false
+    private var stopped = false
+    private var retryMs = 500L
+
+    private val trust = object : X509TrustManager {
+        override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) =
+            throw CertificateException("not used")
+
+        override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {
+            if (box.fingerprint.isEmpty()) return
+            val seen = MessageDigest.getInstance("SHA-256").digest(chain[0].encoded)
+                .joinToString("") { "%02x".format(it) }
+            if (!seen.equals(box.fingerprint, ignoreCase = true)) throw CertificateException("This is not the box that was paired")
+        }
+
+        override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+    }
+
+    private val client: OkHttpClient = run {
+        val ssl = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), null) }
+        OkHttpClient.Builder()
+            .sslSocketFactory(ssl.socketFactory, trust)
+            .hostnameVerifier { _, _ -> true }     // the fingerprint is the check, not the name
+            .connectTimeout(4, TimeUnit.SECONDS)
+            .pingInterval(10, TimeUnit.SECONDS)
+            .build()
+    }
+
+    private val pinger = object : Runnable {
+        override fun run() {
+            if (ready) send(JSONObject().put("t", "ping").put("n", SystemClock.elapsedRealtime()))
+            main.postDelayed(this, 2000)
+        }
+    }
+
+    fun start() {
+        stopped = false
+        connect()
+        main.postDelayed(pinger, 2000)
+    }
+
+    fun stop() {
+        stopped = true
+        ready = false
+        main.removeCallbacksAndMessages(null)
+        socket?.close(1000, null)
+        socket = null
+    }
+
+    private fun connect() {
+        if (stopped) return
+        val request = Request.Builder().url("wss://${box.host}:${box.port}/ws").build()
+        socket = client.newWebSocket(request, object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                val hello = JSONObject().put("t", "hello")
+                if (box.token.isNotEmpty()) hello.put("token", box.token) else hello.put("code", box.code)
+                webSocket.send(hello.toString())
+            }
+
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                val m = try { JSONObject(text) } catch (e: Exception) { return }
+                main.post { if (webSocket === socket) handle(m) }
+            }
+
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = down(webSocket)
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                Log.w("BoxLink", "No connection to ${box.host}:${box.port}: $t")
+                down(webSocket)
+            }
+        })
+    }
+
+    private fun down(from: WebSocket) {
+        main.post {
+            if (from !== socket) return@post
+            ready = false
+            socket = null
+            listener.onDown()
+            if (!stopped) {
+                main.postDelayed({ connect() }, retryMs)
+                retryMs = (retryMs * 2).coerceAtMost(4000)
+            }
+        }
+    }
+
+    private fun handle(m: JSONObject) {
+        when (m.optString("t")) {
+            "welcome" -> {
+                ready = true
+                retryMs = 500
+                val token = m.optString("token")
+                if (token.isNotEmpty()) box = box.copy(token = token, code = "")
+                box = box.copy(name = m.optString("name", box.name))
+                listener.onPaired(box)
+                listener.onUp()
+            }
+            "denied" -> { stop(); listener.onDenied() }
+            "state" -> listener.onState(if (m.isNull("app")) null else m.optString("app"), m.optBoolean("typing"))
+            "pong" -> listener.onLag(SystemClock.elapsedRealtime() - m.optLong("n"))
+        }
+    }
+
+    private fun send(m: JSONObject) {
+        if (ready) socket?.send(m.toString())
+    }
+
+    private fun say(type: String) = send(JSONObject().put("t", type))
+
+    fun move(dx: Float, dy: Float) = send(JSONObject().put("t", "move").put("dx", dx.toDouble()).put("dy", dy.toDouble()))
+    fun scroll(dy: Float) = send(JSONObject().put("t", "scroll").put("dx", 0).put("dy", dy.toDouble()))
+    fun key(name: String) = send(JSONObject().put("t", "key").put("key", name))
+    fun text(s: String) = send(JSONObject().put("t", "text").put("text", s))
+    fun click() = say("click")
+    fun home() = say("home")
+    fun back() = say("back")
+}

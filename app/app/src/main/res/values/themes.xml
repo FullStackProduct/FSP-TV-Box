@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.TvBox" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ink_deep</item>
+        <item name="android:statusBarColor">@color/ink_deep</item>
+        <item name="android:navigationBarColor">@color/ink_deep</item>
+        <item name="android:colorAccent">@color/elec</item>
+        <item name="android:textColorPrimary">@color/paper</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Key">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">68dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:background">@drawable/key</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingTop">12dp</item>
+        <item name="android:drawablePadding">2dp</item>
+        <item name="android:textColor">#C9CFDC</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+</resources>

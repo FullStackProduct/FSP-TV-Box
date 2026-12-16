@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the Full Stack Products mark: three bars, one per discipline -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="27dp" android:height="34dp" android:viewportWidth="272" android:viewportHeight="336">
+    <path android:fillColor="#FF5A1F" android:pathData="M20,0h232a20,20 0,0 1,20 20v60a20,20 0,0 1,-20 20h-232a20,20 0,0 1,-20 -20v-60a20,20 0,0 1,20 -20z" />
+    <path android:fillColor="#14C8A0" android:pathData="M20,118h164a20,20 0,0 1,20 20v60a20,20 0,0 1,-20 20h-164a20,20 0,0 1,-20 -20v-60a20,20 0,0 1,20 -20z" />
+    <path android:fillColor="#2F80FF" android:pathData="M20,236h60a20,20 0,0 1,20 20v60a20,20 0,0 1,-20 20h-60a20,20 0,0 1,-20 -20v-60a20,20 0,0 1,20 -20z" />
+</vector>

@@ -1,0 +1,35 @@
+[
+  {
+    "id": "youtube-tv",
+    "name": "YouTube",
+    "note": "TV layout",
+    "url": "https://www.youtube.com/tv",
+    "colour": "#FF5A1F",
+    "input": "arrows",
+    "userAgent": "Mozilla/5.0 (SMART-TV; Linux; Tizen 6.5) AppleWebKit/537.36 (KHTML, like Gecko) 85.0.4183.93/6.5 TV Safari/537.36"
+  },
+  {
+    "id": "youtube",
+    "name": "YouTube",
+    "note": "Website",
+    "url": "https://www.youtube.com/",
+    "colour": "#FFC533",
+    "input": "pointer"
+  },
+  {
+    "id": "search",
+    "name": "Web",
+    "note": "Search and browse",
+    "url": "https://search.brave.com/",
+    "colour": "#2F80FF",
+    "input": "pointer"
+  },
+  {
+    "id": "targets",
+    "name": "Targets",
+    "note": "A pointer game",
+    "url": "/apps/targets/",
+    "colour": "#14C8A0",
+    "input": "pointer"
+  }
+]

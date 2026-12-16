@@ -1,0 +1,36 @@
+# Messages between the phone and the box
+
+The phone opens one WebSocket to the box at `/ws` and both sides send small JSON
+messages. Every message has a type in `t`. The web remote in `remote/` and the
+Android app use the same messages.
+
+Two ways in:
+
+- `ws://localhost:4500/ws`: from the box itself, or from a phone on a USB cable. No pairing.
+- `wss://<box address>:4501/ws`: from the local network. The first message must be a
+  `hello` with the code shown on the TV, or a token from an earlier pairing.
+
+## Phone to box
+
+| Message | Meaning |
+| --- | --- |
+| `{"t":"hello","code":"1234"}` | Pair with the code on the TV. |
+| `{"t":"hello","token":"..."}` | Come back with the token from an earlier pairing. |
+| `{"t":"move","dx":12.5,"dy":-3}` | Move the pointer. Distances are in pixels of a screen 1920 wide; the box scales them. |
+| `{"t":"click"}` | Click where the pointer is. |
+| `{"t":"scroll","dx":0,"dy":120}` | Scroll under the pointer. Positive `dy` scrolls down. |
+| `{"t":"key","key":"ArrowLeft"}` | Press a key: the arrows, `Enter`, `Escape`, `Backspace`, `Tab`, a space, a letter or a digit. |
+| `{"t":"text","text":"hello"}` | Type text into the selected field. |
+| `{"t":"home"}` | Go to the home screen. |
+| `{"t":"back"}` | Go back one step. |
+| `{"t":"open","app":"youtube-tv"}` | Open an app from the list. |
+| `{"t":"ping","n":123.4}` | The box answers with `pong` and the same `n`. Used to show the delay. |
+
+## Box to phone
+
+| Message | Meaning |
+| --- | --- |
+| `{"t":"welcome","name":"TV box","token":"...","apps":[...]}` | Paired. Keep the token. Each app has `id`, `name`, `note`, `colour` and `input` (`pointer` or `arrows`). |
+| `{"t":"denied"}` | Wrong code or unknown token. |
+| `{"t":"state","app":"youtube","url":"...","title":"...","typing":true,"screen":{"w":1920,"h":1080}}` | What is on the TV. `typing` is true while a text field is selected, which is when the phone shows its keyboard. `app` is `null` on the home screen. |
+| `{"t":"pong","n":123.4}` | Answer to `ping`. |

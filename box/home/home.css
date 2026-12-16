@@ -1,0 +1,64 @@
+/* The home screen. Sizes are in vw so the layout is the same on any 16:9 screen.
+   Movement uses transform and opacity only, which the graphics chip handles by itself. */
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: #0B0E18;
+  color: #F5F1E8;
+  font-family: Inter, "Segoe UI", Roboto, system-ui, sans-serif;
+  display: flex; flex-direction: column;
+  padding: 3.2vw 4.6vw;
+  overflow: hidden;
+  cursor: none;
+  user-select: none;
+}
+
+header { display: flex; justify-content: space-between; align-items: baseline; }
+.name { font-size: 1.25vw; font-weight: 600; letter-spacing: 0.02em; color: #8A93A6; }
+.clock { display: flex; align-items: baseline; gap: 1.2vw; }
+#time { font-size: 2.6vw; font-weight: 700; font-variant-numeric: tabular-nums; }
+#date { font-size: 1.25vw; color: #8A93A6; }
+
+main { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+h1 { font-size: 2.9vw; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 2.6vw; }
+
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.6vw; }
+.tile {
+  position: relative;
+  height: 15.5vw;
+  border: 0; border-radius: 1.1vw;
+  background: #1B2236;
+  color: inherit; font: inherit; text-align: left;
+  padding: 1.6vw;
+  display: flex; flex-direction: column; justify-content: flex-end;
+  cursor: none;
+  outline: none;
+  transition: transform 0.16s ease-out, background-color 0.16s;
+  transform: translateZ(0);
+}
+.tile::before {
+  content: ""; position: absolute; left: 1.6vw; top: 1.6vw;
+  width: 3.4vw; height: 0.75vw; border-radius: 0.4vw; background: var(--c);
+}
+.tile::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  border: 0.26vw solid var(--c); opacity: 0; transition: opacity 0.16s;
+}
+.tile b { font-size: 2vw; font-weight: 800; letter-spacing: -0.01em; }
+.tile span { font-size: 1.15vw; color: #8A93A6; margin-top: 0.3vw; }
+.tile:hover, .tile:focus-visible, .tile.on { transform: scale(1.045); background: #232C45; }
+.tile:hover::after, .tile:focus-visible::after, .tile.on::after { opacity: 1; }
+.tile:active { transform: scale(0.98); }
+
+footer { display: flex; justify-content: space-between; align-items: flex-end; font-size: 1.1vw; color: #8A93A6; }
+.pair { display: flex; align-items: center; gap: 1.4vw; }
+.pair[hidden] { display: none; }
+.pair img { width: 9.5vw; height: 9.5vw; border-radius: 0.7vw; display: block; }
+.pair div { display: flex; flex-direction: column; gap: 0.35vw; }
+.pair b { color: #F5F1E8; font-size: 1.5vw; font-weight: 700; }
+.pair .by-hand { font-family: "DM Mono", Consolas, monospace; color: #5A6377; font-size: 0.95vw; margin-top: 0.3vw; }
+.remote b { color: #F5F1E8; font-weight: 600; }
+.remote .code { font-family: "DM Mono", Consolas, monospace; font-size: 1.5vw; color: #FFC533; letter-spacing: 0.12em; margin-left: 0.4vw; }
+.remote .dot { display: inline-block; width: 0.7vw; height: 0.7vw; border-radius: 50%; background: #5A6377; margin-right: 0.6vw; }
+.remote .dot.on { background: #14C8A0; }

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Targets</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: #0B0E18; color: #F5F1E8; font-family: Inter, "Segoe UI", Roboto, system-ui, sans-serif; overflow: hidden; cursor: none; user-select: none; }
+  #bar { position: absolute; left: 4.6vw; right: 4.6vw; top: 3vw; display: flex; justify-content: space-between; font-size: 1.6vw; color: #8A93A6; }
+  #bar b { color: #F5F1E8; font-size: 2.4vw; font-variant-numeric: tabular-nums; margin-left: 0.6vw; }
+  #field { position: absolute; inset: 9vw 4.6vw 4vw; }
+  .target { position: absolute; border-radius: 50%; border: 0; padding: 0; cursor: none;
+    transform: translate(-50%, -50%) scale(0); transition: transform 0.14s ease-out, opacity 0.14s; }
+  .target.in { transform: translate(-50%, -50%) scale(1); }
+  .target.hit { transform: translate(-50%, -50%) scale(1.5); opacity: 0; }
+  #panel { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  #panel h1 { font-size: 4vw; font-weight: 800; margin: 0 0 0.8vw; letter-spacing: -0.02em; }
+  #panel p { font-size: 1.5vw; color: #8A93A6; margin: 0 0 2.4vw; max-width: 44vw; }
+  #go { font: inherit; font-size: 1.7vw; font-weight: 700; color: #0E1220; background: #14C8A0; border: 0; border-radius: 0.9vw; padding: 1.1vw 2.8vw; cursor: none; outline: none; }
+  #go:hover, #go:focus-visible { transform: scale(1.06); }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div id="bar"><div>Hits<b id="hits">0</b></div><div>Average<b id="avg">-</b></div><div>Time<b id="left">30</b></div></div>
+<div id="field"></div>
+<div id="panel">
+  <h1 id="title">Targets</h1>
+  <p id="text">Hit as many as you can in 30 seconds. They get smaller as you go. It is a quick way to feel how well the pointer follows the phone.</p>
+  <button id="go">Start</button>
+</div>
+
+<script>
+// A small game for trying the pointer: a circle appears, click it, the next one appears.
+const COLOURS = ['#FF5A1F', '#14C8A0', '#2F80FF', '#FFC533'];
+const field = document.getElementById('field');
+const $ = (id) => document.getElementById(id);
+let hits, times, shown, ends, timer;
+
+function next() {
+  const size = Math.max(3.2, 9 - hits * 0.28);            // vw
+  const t = document.createElement('button');
+  t.className = 'target';
+  t.style.width = t.style.height = size + 'vw';
+  t.style.left = 6 + Math.random() * 88 + '%';
+  t.style.top = 8 + Math.random() * 84 + '%';
+  t.style.background = COLOURS[hits % COLOURS.length];
+  t.addEventListener('pointerdown', () => {
+    times.push(performance.now() - shown);
+    hits++;
+    $('hits').textContent = hits;
+    $('avg').textContent = (times.reduce((a, b) => a + b, 0) / times.length / 1000).toFixed(2) + ' s';
+    t.classList.add('hit');
+    setTimeout(() => t.remove(), 160);
+    next();
+  }, { once: true });
+  field.appendChild(t);
+  requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add('in')));
+  shown = performance.now();
+}
+
+function start() {
+  hits = 0; times = [];
+  $('hits').textContent = '0'; $('avg').textContent = '-';
+  $('panel').classList.add('hidden');
+  field.replaceChildren();
+  ends = performance.now() + 30000;
+  next();
+  timer = setInterval(() => {
+    const left = Math.max(0, Math.ceil((ends - performance.now()) / 1000));
+    $('left').textContent = left;
+    if (left === 0) finish();
+  }, 200);
+}
+
+function finish() {
+  clearInterval(timer);
+  field.replaceChildren();
+  $('title').textContent = hits + (hits === 1 ? ' hit' : ' hits');
+  $('text').textContent = times.length ? 'Average time to hit a target: ' + $('avg').textContent + '.' : 'No hits this time.';
+  $('go').textContent = 'Again';
+  $('panel').classList.remove('hidden');
+  $('go').focus();
+}
+
+$('go').addEventListener('click', start);
+$('go').focus();
+</script>
+</body>
+</html>

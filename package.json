@@ -1,0 +1,21 @@
+{
+  "name": "tvbox",
+  "version": "0.1.0",
+  "description": "Software for an open source TV box: a home screen shown in a full-screen browser, and a service that lets a phone control it.",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node box/server.js --kiosk",
+    "sim": "node box/server.js --window 1920x1080",
+    "sim:lan": "node box/server.js --window 1920x1080 --lan",
+    "phone": "node tools/phone.js",
+    "test": "node tools/check.js"
+  },
+  "dependencies": {
+    "qrcode-generator": "^2.0.4",
+    "ws": "^8.18.0"
+  }
+}

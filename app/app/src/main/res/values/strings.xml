@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TV Box</string>
+    <string name="brand">Full Stack Products</string>
+    <string name="pair_title">Pair with your TV box</string>
+    <string name="pair_text">Turn on the box. When no phone is connected, the TV shows a code in the bottom left corner.</string>
+    <string name="scan">Scan the code on the TV</string>
+    <string name="by_hand">Or type what is written next to the code</string>
+    <string name="address">Address, like 192.168.1.20</string>
+    <string name="code">Code</string>
+    <string name="connect">Connect</string>
+    <string name="scan_prompt">Point the camera at the code on the TV</string>
+    <string name="bad_code">That is not a TV box code.</string>
+    <string name="by_hand_note">Typed pairing is not checked against the box\'s certificate. Scanning is safer.</string>
+    <string name="denied">The box did not accept the code. Scan it again.</string>
+    <string name="connecting">Connecting</string>
+    <string name="connected">Connected</string>
+    <string name="pointer">Pointer</string>
+    <string name="pointer_on">Pointer on</string>
+    <string name="recentre">Hold to re-centre</string>
+    <string name="no_gyro">This phone has no gyroscope, so it cannot be used as a pointer.</string>
+    <string name="back">Back</string>
+    <string name="home">Home</string>
+    <string name="type">Type</string>
+    <string name="play">Play</string>
+    <string name="type_here">Type here</string>
+    <string name="forget">Forget this box</string>
+    <string name="scroll">Scroll</string>
+</resources>

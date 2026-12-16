@@ -1,0 +1,94 @@
+# TV box
+
+Software for an open source TV box built around a Raspberry Pi Compute Module 5.
+
+The box runs Linux with no desktop. A browser fills the screen and shows a home
+screen with a few apps. A small service on the box controls that browser, and a
+phone is the remote: arrows and OK, a scroll strip, a keyboard that comes up when
+a text field is selected on the TV, and a pointer you aim by moving the phone.
+
+This is an early version. It runs as a simulation on a PC, with a browser window
+standing in for the TV. It has not run on the real hardware yet.
+
+## What is here
+
+| Folder | What it is |
+| --- | --- |
+| `box/` | The service that runs on the box, the home screen and the app list |
+| `remote/` | A remote that runs in the phone's browser, no install needed |
+| `app/` | The Android remote app |
+| `docs/` | The messages the phone and the box send each other |
+| `tools/` | Helpers for testing |
+
+## Try it on a PC
+
+You need [Node.js](https://nodejs.org) 22 or newer and Brave (Chromium or Chrome
+also work).
+
+```
+npm install
+npm run sim
+```
+
+A window opens with the home screen. It uses its own browser profile, kept in
+`.local/`, so your normal browser is left alone. `npm test` runs a short check
+against the running simulation.
+
+To use a phone on the same Wi-Fi:
+
+```
+npm run sim:lan
+```
+
+The home screen now shows a code in the bottom left corner. Scan it with the
+Android app, or open the address written next to it in the phone's browser and
+type the four digits. This needs `openssl` on the PC, to make the certificate
+the phone connection is encrypted with. Your firewall may ask whether to allow
+Node.js on the local network.
+
+`npm start` runs the browser full screen, the way the box will. Close it with
+Alt+F4.
+
+## The Android app
+
+Open `app/` in Android Studio and run it, or from a terminal:
+
+```
+cd app
+./gradlew installDebug
+```
+
+Start the app and scan the code on the TV. After that it reconnects by itself.
+
+- The ring sends the arrow keys, and OK in the middle selects.
+- Drag along the strip on the right to scroll.
+- **Pointer** turns the phone into a pointer. While it is on, OK clicks where the
+  pointer is. Hold **Hold to re-centre** to move your hand without moving the pointer.
+- **Type** brings up the keyboard. It also comes up by itself when a text field
+  is selected on the TV.
+
+## Adding an app
+
+Apps are web pages, listed in `box/apps.json`:
+
+```json
+{ "id": "search", "name": "Web", "note": "Search and browse", "url": "https://search.brave.com/", "input": "pointer", "colour": "#2F80FF" }
+```
+
+`input` says how the app is best steered, `pointer` or `arrows`. A `userAgent`
+can be added for sites that have a TV layout.
+
+## How pairing works
+
+The service only listens on the box itself unless it is started with `--lan`.
+Then it opens a second, encrypted port for phones. A phone has to give the code
+shown on the TV once, and gets a token it uses from then on. The code on the TV
+also carries the fingerprint of the box's certificate, so the app can tell it is
+talking to the same box later.
+
+Anyone on your network who can see the TV can pair with it. Do not open the port
+to the internet.
+
+## Licence
+
+MIT, see `LICENSE`.

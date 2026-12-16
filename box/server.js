@@ -1,0 +1,331 @@
+// The service on the box. It starts the browser, shows the home screen in it,
+// and takes commands from the phone: move the pointer, click, type, open an app, go home.
+//
+//   node box/server.js --kiosk              the real thing: full screen, no window frame
+//   node box/server.js --window 1920x1080   try it on a computer, in a normal window
+//   add --lan to let a phone on the same Wi-Fi connect (asks for the code shown on the TV)
+//
+// The browser and a phone on a USB cable reach the service on this machine only
+// (127.0.0.1). With --lan a second, encrypted port is opened to the local network.
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const http = require('http');
+const https = require('https');
+const crypto = require('crypto');
+const { execFileSync } = require('child_process');
+const { WebSocketServer } = require('ws');
+const qrcode = require('qrcode-generator');
+const { Browser, defaultProfile } = require('./browser');
+
+const args = process.argv.slice(2);
+const flag = (name) => args.includes('--' + name);
+const opt = (name, fallback) => { const i = args.indexOf('--' + name); return i >= 0 && args[i + 1] ? args[i + 1] : fallback; };
+
+const PORT = +opt('port', process.env.TVBOX_PORT || 4500);
+const LAN_PORT = PORT + 1;
+const DEBUG_PORT = +opt('debug-port', 9340);
+const ROOT = path.join(__dirname, '..');
+const LOCAL = path.join(ROOT, '.local');
+const HOME = 'http://127.0.0.1:' + PORT + '/home/';
+const NAME = process.env.TVBOX_NAME || 'TV box';
+const REF_WIDTH = 1920;   // the phone sends pointer movement as if the screen were this wide
+
+const APPS = JSON.parse(fs.readFileSync(path.join(__dirname, 'apps.json'), 'utf8'));
+const INJECT = fs.readFileSync(path.join(__dirname, 'inject.js'), 'utf8');
+
+// ---------------------------------------------------------------- the screen
+
+const browser = new Browser({ port: DEBUG_PORT });
+const state = { app: null, url: '', title: '', typing: false, screen: { w: 1920, h: 1080 } };
+const pointer = { x: 960, y: 540, dx: 0, dy: 0, queued: false };
+let defaultAgent = '';
+
+// keys the phone can send: name -> [key code, code name, text it types]
+const KEYS = {
+  ArrowUp: [38, 'ArrowUp'], ArrowDown: [40, 'ArrowDown'], ArrowLeft: [37, 'ArrowLeft'], ArrowRight: [39, 'ArrowRight'],
+  Enter: [13, 'Enter', '\r'], Escape: [27, 'Escape'], Backspace: [8, 'Backspace'], Tab: [9, 'Tab'],
+  ' ': [32, 'Space', ' '], MediaPlayPause: [179, 'MediaPlayPause'],
+};
+
+const screenApi = {
+  async start() {
+    await browser.connect();
+    defaultAgent = (await browser.send('Browser.getVersion')).userAgent;
+    await browser.send('Page.enable');
+    await browser.send('Runtime.enable');
+    await browser.send('Runtime.addBinding', { name: '__tvbox' });
+    await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: INJECT });
+    browser.on('Runtime.bindingCalled', (p) => {
+      if (p.name !== '__tvbox') return;
+      let data = {};
+      try { data = JSON.parse(p.payload); } catch (e) { return; }
+      if (typeof data.typing === 'boolean' && data.typing !== state.typing) { state.typing = data.typing; announce(); }
+    });
+    browser.on('Page.frameNavigated', (p) => {
+      if (p.frame.parentId) return;
+      state.url = p.frame.url;
+      state.typing = false;
+      if (state.url.startsWith(HOME)) state.app = null;
+      announce();
+    });
+    browser.on('Page.loadEventFired', () => this.measure());
+    await this.home();
+  },
+
+  async measure() {
+    try {
+      const v = await browser.evaluate('[innerWidth, innerHeight, document.title]');
+      if (!v) return;
+      state.screen = { w: v[0], h: v[1] };
+      state.title = v[2];
+      pointer.x = Math.min(pointer.x, state.screen.w - 1);
+      pointer.y = Math.min(pointer.y, state.screen.h - 1);
+      announce();
+    } catch (e) { /* page is changing */ }
+  },
+
+  async home() {
+    state.app = null;
+    await browser.send('Emulation.setUserAgentOverride', { userAgent: defaultAgent });
+    await browser.send('Page.navigate', { url: HOME });
+  },
+
+  async open(id) {
+    const app = APPS.find((a) => a.id === id);
+    if (!app) return false;
+    state.app = app.id;
+    await browser.send('Emulation.setUserAgentOverride', { userAgent: app.userAgent || defaultAgent });
+    await browser.send('Page.navigate', { url: app.url.startsWith('/') ? 'http://127.0.0.1:' + PORT + app.url : app.url });
+    return true;
+  },
+
+  back() {
+    const app = APPS.find((a) => a.id === state.app);
+    if (app && app.input === 'arrows') this.key('Escape'); else browser.evaluate('history.back()').catch(() => {});
+  },
+
+  // Movement arrives in small steps, many times a second. Steps that arrive
+  // before the last one was sent are added together.
+  move(dx, dy) {
+    pointer.dx += dx; pointer.dy += dy;
+    if (pointer.queued) return;
+    pointer.queued = true;
+    setImmediate(() => {
+      pointer.queued = false;
+      const k = state.screen.w / REF_WIDTH;
+      pointer.x = Math.max(0, Math.min(state.screen.w - 1, pointer.x + pointer.dx * k));
+      pointer.y = Math.max(0, Math.min(state.screen.h - 1, pointer.y + pointer.dy * k));
+      pointer.dx = pointer.dy = 0;
+      this.show();
+    });
+  },
+
+  show() {
+    const x = Math.round(pointer.x), y = Math.round(pointer.y);
+    browser.fire('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+    browser.fire('Runtime.evaluate', { expression: 'window.__tvboxMove&&__tvboxMove(' + x + ',' + y + ')' });
+  },
+
+  click() {
+    const at = { x: Math.round(pointer.x), y: Math.round(pointer.y), button: 'left', clickCount: 1 };
+    browser.fire('Runtime.evaluate', { expression: 'window.__tvboxPress&&__tvboxPress(true)' });
+    browser.fire('Input.dispatchMouseEvent', { type: 'mousePressed', ...at });
+    browser.fire('Input.dispatchMouseEvent', { type: 'mouseReleased', ...at });
+    setTimeout(() => browser.fire('Runtime.evaluate', { expression: 'window.__tvboxPress&&__tvboxPress(false)' }), 110);
+    this.show();
+  },
+
+  scroll(dx, dy) {
+    browser.fire('Input.dispatchMouseEvent', { type: 'mouseWheel', x: Math.round(pointer.x), y: Math.round(pointer.y), deltaX: dx, deltaY: dy });
+  },
+
+  key(name) {
+    let k = KEYS[name];
+    if (!k && /^[a-z0-9]$/i.test(name)) k = [name.toUpperCase().charCodeAt(0), (/\d/.test(name) ? 'Digit' : 'Key') + name.toUpperCase(), name];
+    if (!k) return;
+    const base = { key: name, code: k[1], windowsVirtualKeyCode: k[0], nativeVirtualKeyCode: k[0] };
+    browser.fire('Input.dispatchKeyEvent', { type: k[2] ? 'keyDown' : 'rawKeyDown', ...base, ...(k[2] ? { text: k[2] } : {}) });
+    browser.fire('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
+  },
+
+  text(s) {
+    if (s) browser.fire('Input.insertText', { text: String(s).slice(0, 500) });
+  },
+};
+
+// ---------------------------------------------------------------- phones
+
+const clients = new Set();
+const pairCode = String(crypto.randomInt(0, 10000)).padStart(4, '0');
+const tokenFile = path.join(LOCAL, 'tokens.json');
+let tokens = [];
+try { tokens = JSON.parse(fs.readFileSync(tokenFile, 'utf8')); } catch (e) { /* none yet */ }
+
+const isLocal = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+const publicState = () => ({ t: 'state', app: state.app, url: state.url, title: state.title, typing: state.typing, screen: state.screen });
+function announce() {
+  const msg = JSON.stringify(publicState());
+  for (const c of clients) if (c.ok && c.ws.readyState === 1) c.ws.send(msg);
+}
+
+function welcome(c, token) {
+  c.ok = true;
+  c.ws.send(JSON.stringify({ t: 'welcome', name: NAME, token, apps: APPS.map(({ id, name, note, colour, input }) => ({ id, name, note, colour, input })) }));
+  c.ws.send(JSON.stringify(publicState()));
+}
+
+function onMessage(c, raw) {
+  let m;
+  try { m = JSON.parse(raw); } catch (e) { return; }
+  if (!m || typeof m.t !== 'string') return;
+
+  if (m.t === 'hello') {
+    if (c.ok) return welcome(c);
+    if (typeof m.token === 'string' && tokens.includes(m.token)) return welcome(c, m.token);
+    if (typeof m.code === 'string' && m.code === pairCode) {
+      const token = crypto.randomBytes(24).toString('hex');
+      tokens = [...tokens, token].slice(-20);
+      fs.mkdirSync(LOCAL, { recursive: true });
+      fs.writeFileSync(tokenFile, JSON.stringify(tokens));
+      return welcome(c, token);
+    }
+    return c.ws.send(JSON.stringify({ t: 'denied' }));
+  }
+  if (!c.ok) return;
+
+  const n = (v) => (Number.isFinite(v) ? Math.max(-4000, Math.min(4000, v)) : 0);
+  switch (m.t) {
+    case 'move': return screenApi.move(n(m.dx), n(m.dy));
+    case 'click': return screenApi.click();
+    case 'scroll': return screenApi.scroll(n(m.dx), n(m.dy));
+    case 'key': return typeof m.key === 'string' && screenApi.key(m.key);
+    case 'text': return typeof m.text === 'string' && screenApi.text(m.text);
+    case 'home': return screenApi.home().catch(() => {});
+    case 'back': return screenApi.back();
+    case 'open': return typeof m.app === 'string' && screenApi.open(m.app).catch(() => {});
+    case 'ping': return c.ws.send(JSON.stringify({ t: 'pong', n: m.n }));
+  }
+}
+
+// ---------------------------------------------------------------- web server
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json' };
+const FOLDERS = { '/home/': path.join(__dirname, 'home'), '/apps/': path.join(__dirname, 'apps'), '/remote/': path.join(ROOT, 'remote') };
+
+function addresses() {
+  return Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i.address);
+}
+
+function handle(req, res) {
+  const url = new URL(req.url, 'http://x');
+  const json = (code, data) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(data)); };
+
+  if (url.pathname === '/') { res.writeHead(302, { Location: isLocal(req) && !/Mobile|Android/.test(req.headers['user-agent'] || '') ? '/home/' : '/remote/' }); return res.end(); }
+
+  if (url.pathname.startsWith('/api/')) {
+    // the home screen asks these; nothing outside the box may
+    if (!isLocal(req)) return json(403, { error: 'only from the box itself' });
+    if (url.pathname === '/api/apps') return json(200, APPS.map(({ id, name, note, colour }) => ({ id, name, note, colour })));
+    if (url.pathname === '/api/info') return json(200, { name: NAME, code: pairCode, lan: lanOn, port: LAN_PORT, addresses: addresses(), remotes: [...clients].filter((c) => c.ok).length });
+    if (url.pathname === '/api/pair.svg') {
+      if (!lanOn || !addresses().length) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' });
+      return res.end(qrSvg(pairLink()));
+    }
+    if (url.pathname === '/api/open') return screenApi.open(url.searchParams.get('app')).then((ok) => json(ok ? 200 : 404, { ok }), () => json(500, { ok: false }));
+    return json(404, { error: 'not found' });
+  }
+
+  const prefix = Object.keys(FOLDERS).find((p) => url.pathname.startsWith(p));
+  if (!prefix) { res.writeHead(404); return res.end('Not found'); }
+  let rel = decodeURIComponent(url.pathname.slice(prefix.length));
+  if (rel === '' || rel.endsWith('/')) rel += 'index.html';
+  const file = path.join(FOLDERS[prefix], rel);
+  if (!file.startsWith(FOLDERS[prefix] + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); return res.end('Not found'); }
+  res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+  fs.createReadStream(file).pipe(res);
+}
+
+const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+function upgrade(req, socket, head) {
+  if (new URL(req.url, 'http://x').pathname !== '/ws') return socket.destroy();
+  wss.handleUpgrade(req, socket, head, (ws) => {
+    const c = { ws, ok: isLocal(req) };
+    clients.add(c);
+    ws.on('message', (raw) => onMessage(c, raw));
+    ws.on('close', () => clients.delete(c));
+    ws.on('error', () => clients.delete(c));
+  });
+}
+
+// A certificate the box makes for itself, so the phone's browser will hand over
+// its motion sensors. The phone shows a warning the first time.
+function certificate() {
+  const key = path.join(LOCAL, 'key.pem'), cert = path.join(LOCAL, 'cert.pem');
+  if (!fs.existsSync(key) || !fs.existsSync(cert)) {
+    fs.mkdirSync(LOCAL, { recursive: true });
+    const tools = ['openssl', 'C:/Program Files/Git/usr/bin/openssl.exe', 'C:/Program Files/Git/mingw64/bin/openssl.exe'];
+    const made = tools.some((tool) => {
+      try { execFileSync(tool, ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', cert, '-days', '825', '-subj', '/CN=tvbox'], { stdio: 'ignore' }); return true; } catch (e) { return false; }
+    });
+    if (!made) return null;
+  }
+  return { key: fs.readFileSync(key), cert: fs.readFileSync(cert) };
+}
+
+let lanOn = false;
+let fingerprint = '';
+
+// What the QR code on the TV says: where the box is, the pairing code, and the
+// fingerprint of the box's certificate so the app can be sure it is talking to this box.
+function pairLink() {
+  return 'tvbox://pair?h=' + addresses()[0] + '&p=' + LAN_PORT + '&c=' + pairCode + '&f=' + fingerprint + '&n=' + encodeURIComponent(NAME);
+}
+
+function qrSvg(text) {
+  const qr = qrcode(0, 'M');
+  qr.addData(text);
+  qr.make();
+  const n = qr.getModuleCount(), pad = 3;
+  let d = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += 'M' + (c + pad) + ' ' + (r + pad) + 'h1v1h-1z';
+  const size = n + pad * 2;
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + size + ' ' + size + '" shape-rendering="crispEdges"><rect width="' + size + '" height="' + size + '" fill="#fff"/><path d="' + d + '" fill="#0E1220"/></svg>';
+}
+
+async function main() {
+  const local = http.createServer(handle);
+  local.on('upgrade', upgrade);
+  await new Promise((resolve, reject) => { local.once('error', reject); local.listen(PORT, '127.0.0.1', resolve); });
+  console.log('Service on http://127.0.0.1:' + PORT + ' (this machine only)');
+
+  if (flag('lan')) {
+    const tls = certificate();
+    if (!tls) console.log('No openssl found, so the Wi-Fi port stays closed. Use a USB cable and "npm run phone".');
+    else {
+      const lan = https.createServer(tls, handle);
+      lan.on('upgrade', upgrade);
+      await new Promise((resolve, reject) => { lan.once('error', reject); lan.listen(LAN_PORT, '0.0.0.0', resolve); });
+      lanOn = true;
+      fingerprint = new crypto.X509Certificate(tls.cert).fingerprint256.replace(/:/g, '').toLowerCase();
+      for (const a of addresses()) console.log('Phone on Wi-Fi: https://' + a + ':' + LAN_PORT + '/remote/   code ' + pairCode);
+    }
+  }
+
+  if (!flag('no-browser')) {
+    const exe = Browser.find();
+    if (!exe) throw new Error('No Brave or Chromium found. Set TVBOX_BROWSER to the browser program.');
+    browser.launch({ exe, profile: process.env.TVBOX_PROFILE || defaultProfile, kiosk: flag('kiosk'), size: opt('window', '1920x1080') });
+    browser.on('exit', () => { console.log('Browser closed, stopping.'); process.exit(0); });
+  }
+  await screenApi.start();
+  setInterval(() => screenApi.measure(), 5000).unref();
+  console.log('Home screen is up. Phone on USB: run "npm run phone".');
+}
+
+const stop = () => { browser.close(); process.exit(0); };
+process.on('SIGINT', stop);
+process.on('SIGTERM', stop);
+main().catch((e) => { console.error(e.message); browser.close(); process.exit(1); });
