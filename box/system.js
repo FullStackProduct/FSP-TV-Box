@@ -49,6 +49,16 @@ class System {
       execFile('systemctl', [what === 'restart' ? 'reboot' : 'poweroff'], { timeout: 10000 }, (err) => resolve({ ok: !err }));
     });
   }
+
+  // The picture going to the TV, switched off while the box sleeps and back on when
+  // it wakes. A Raspberry Pi cannot be suspended and still hear the phone, so
+  // sleeping means: no picture, nothing running in the browser, the service listening.
+  screen(on) {
+    if (!this.real) return Promise.resolve(false);
+    // The display is put into power saving, not removed: taking an output away
+    // from the desktop altogether cannot always be undone without restarting it.
+    return new Promise((resolve) => execFile('wlopm', [on ? '--on' : '--off', '*'], { timeout: 8000 }, (err) => resolve(!err)));
+  }
 }
 
 module.exports = { System };

@@ -75,10 +75,14 @@ const PARTS = [
     return list;
   } },
   { name: 'Network', icon: 'net', rows: (i) => [
+    fact('Connected to', ((w) => (w.joining ? 'Joining ' + w.joining : w.setup ? 'Nothing yet. Waiting for a phone to set up Wi-Fi' : !w.on ? 'Nothing' : w.ssid ? w.ssid + (w.real ? ', signal ' + w.signal + ' %' : '') : 'Cable'))(i.network.wifi)),
     fact('Address', i.network.addresses.join(', ') || 'Not connected'),
     fact('Phones can connect', i.network.lan ? 'Yes, on port ' + i.network.port : 'No, only by USB cable'),
     fact('VPN', i.vpn.on ? 'On' + (i.vpn.place ? ', ' + i.vpn.place : '') : 'Off'),
     i.network.lan ? null : words('The box was started without --lan, so it only listens to itself.'),
+    words('To change Wi-Fi, open the menu in the phone app and choose Wi-Fi.'),
+    i.network.wifi.setup ? null : act('Set up Wi-Fi again', 'Leaves this network and shows a code to scan', () => change({ what: 'wifi-setup' }), true),
+    i.network.wifi.real ? null : words('This is the simulation, so the network of this computer is not touched.'),
   ] },
   { name: 'VPN', icon: 'shield', rows: (i) => {
     const v = i.vpn, nord = v.provider === 'nordvpn', list = [];

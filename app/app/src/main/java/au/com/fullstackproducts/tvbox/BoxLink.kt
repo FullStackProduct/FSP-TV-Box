@@ -1,5 +1,6 @@
 package au.com.fullstackproducts.tvbox
 
+import android.net.Network
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -9,6 +10,7 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
 import java.security.cert.CertificateException
@@ -34,18 +36,29 @@ data class Box(
  * The box makes its own certificate, so the usual checks do not apply. Instead the
  * app only accepts the certificate whose fingerprint was in the scanned code.
  */
-class BoxLink(private var box: Box, private val listener: Listener) {
+class BoxLink(private var box: Box, private val listener: Listener, private val via: Network? = null) {
 
     interface Listener {
         fun onPaired(box: Box)
         fun onDenied()
         fun onUp()
         fun onDown()
-        fun onState(app: String?, typing: Boolean, tvOn: Boolean)
+        fun onState(app: String?, typing: Boolean, tvOn: Boolean, asleep: Boolean)
         fun onLag(ms: Long)
         fun onSettings(settings: JSONObject)
         fun onPlayers(you: Int, count: Int)
+        /** The box could not be reached; [tries] counts the attempts in a row. */
+        fun onUnreachable(tries: Int)
+        fun onWifi(status: JSONObject, networks: JSONArray)
+        /** The box is about to join [ssid]. With [away] it leaves the network this phone is talking to it on. */
+        fun onWifiJoining(ssid: String, away: Boolean)
+        fun onWifiResult(ok: Boolean, error: String)
     }
+
+    /** True when the box has no Wi-Fi yet and is waiting to be given one. */
+    var needsWifi = false
+        private set
+    private var tries = 0
 
     private val main = Handler(Looper.getMainLooper())
     private var socket: WebSocket? = null
@@ -74,6 +87,7 @@ class BoxLink(private var box: Box, private val listener: Listener) {
             .hostnameVerifier { _, _ -> true }     // the fingerprint is the check, not the name
             .connectTimeout(4, TimeUnit.SECONDS)
             .pingInterval(10, TimeUnit.SECONDS)
+            .apply { if (via != null) socketFactory(via.socketFactory) }   // the box's setup network, not the phone's usual one
             .build()
     }
 
@@ -124,10 +138,12 @@ class BoxLink(private var box: Box, private val listener: Listener) {
     private fun down(from: WebSocket) {
         main.post {
             if (from !== socket) return@post
+            if (!ready) tries++
             ready = false
             socket = null
             listener.onDown()
             if (!stopped) {
+                if (tries > 0) listener.onUnreachable(tries)
                 main.postDelayed({ connect() }, retryMs)
                 retryMs = (retryMs * 2).coerceAtMost(4000)
             }
@@ -139,6 +155,8 @@ class BoxLink(private var box: Box, private val listener: Listener) {
             "welcome" -> {
                 ready = true
                 retryMs = 500
+                tries = 0
+                needsWifi = m.optJSONObject("wifi")?.let { !it.isNull("setup") } ?: false
                 val token = m.optString("token")
                 if (token.isNotEmpty()) box = box.copy(token = token, code = "")
                 box = box.copy(name = m.optString("name", box.name))
@@ -147,7 +165,10 @@ class BoxLink(private var box: Box, private val listener: Listener) {
                 listener.onUp()
             }
             "denied" -> { stop(); listener.onDenied() }
-            "state" -> listener.onState(if (m.isNull("app")) null else m.optString("app"), m.optBoolean("typing"), m.optString("tv", "on") != "off")
+            "state" -> listener.onState(if (m.isNull("app")) null else m.optString("app"), m.optBoolean("typing"), m.optString("tv", "on") != "off", m.optBoolean("asleep"))
+            "wifi" -> listener.onWifi(m.optJSONObject("status") ?: JSONObject(), m.optJSONArray("networks") ?: JSONArray())
+            "wifi-joining" -> listener.onWifiJoining(m.optString("ssid"), m.optBoolean("away"))
+            "wifi-result" -> listener.onWifiResult(m.optBoolean("ok"), m.optString("error"))
             "players" -> listener.onPlayers(m.optInt("you", 1), m.optInt("count", 1))
             "settings" -> m.optJSONObject("settings")?.let { listener.onSettings(it) }
             "pong" -> listener.onLag(SystemClock.elapsedRealtime() - m.optLong("n"))
@@ -169,6 +190,8 @@ class BoxLink(private var box: Box, private val listener: Listener) {
     fun tv(power: String) = send(JSONObject().put("t", "tv").put("power", power))
     fun show(url: String) = send(JSONObject().put("t", "show").put("url", url))
     fun pointer(on: Boolean) = send(JSONObject().put("t", "pointer").put("on", on))
+    fun wifi() = say("wifi")
+    fun wifiJoin(ssid: String, password: String) = send(JSONObject().put("t", "wifi-join").put("ssid", ssid).put("password", password))
     fun click() = say("click")
     fun home() = say("home")
     fun back() = say("back")

@@ -147,6 +147,20 @@ footer { display: flex; justify-content: space-between; align-items: center; }
 
 .corner { display: flex; align-items: center; gap: 1vw; }
 .help svg { width: 1.7vw; height: 1.7vw; display: block; margin: auto; fill: currentColor; }   /* the gear from the mark */
+/* what the box is connected to: the arcs fill with the signal, and turn orange with a line through when there is nothing */
+.net { display: flex; align-items: center; gap: 0.5vw; margin-right: 0.6vw; white-space: nowrap; }
+.net[hidden] { display: none; }
+.net svg { width: 1.4vw; height: 1.4vw; flex: none; fill: none; stroke: var(--paper); stroke-width: 2; stroke-linecap: round; }
+.net circle { fill: var(--paper); stroke: none; }
+.net .cut { display: none; }
+.net.s2 .a3, .net.s1 .a3, .net.s1 .a2, .net.off .a1, .net.off .a2, .net.off .a3 { opacity: 0.25; }
+.net.off { color: var(--mech); }
+.net.off svg { stroke: var(--mech); }
+.net.off circle { fill: var(--mech); }
+.net.off .cut { display: block; }
+.wait-net { position: absolute; top: 3.4vw; right: 5vw; margin: 0; }
+.wait-row[hidden] { display: none; }
+.by-hand.warn { color: var(--mech); }
 /* shown while the VPN is on */
 .vpn { display: flex; align-items: center; gap: 0.5vw; margin-right: 0.6vw; color: var(--elec); }
 .vpn[hidden] { display: none; }

@@ -122,6 +122,48 @@ Bravia Sync or Simplink. Not tried on a real TV yet.
 
 In the simulation there is no TV to switch, so the home screen goes dark instead.
 
+## Sleep
+
+The power button in the app turns the TV off and puts the box to sleep. The app
+then shows one button, **Turn on**, which wakes both.
+
+A Raspberry Pi cannot be suspended and still hear the phone, so sleep here
+means: the TV in standby, the display output in power saving (`wlopm`), and an
+empty page in the browser so nothing is drawn or played. The service keeps
+listening on the network. That is what makes waking from the phone possible.
+
+## Wi-Fi
+
+The home screen and the waiting screen show what the box is connected to in a
+corner: the network name with signal bars, or an orange mark when there is no
+network.
+
+**Changing Wi-Fi.** In the app, menu, Wi-Fi: the networks the box can see are
+listed, strongest first. Choose one and type its password. If it does not work,
+the box goes back to the network it had.
+
+**A box with no Wi-Fi.** When the box has found no network 25 seconds after
+starting, it puts up a small Wi-Fi network of its own, named `FSP-TV-Box-` and
+four digits, and the TV shows a code. Scanning the code with the app does the
+rest: the phone joins that network for a moment (it asks first), pairs, and
+shows the list of networks. Once a network is chosen the box joins it and takes
+its own network down, and the app finds the box again on the home Wi-Fi.
+
+- Only the app's own connection goes over the setup network. The rest of the
+  phone stays on the network it had.
+- If nobody comes for four minutes, the box steps aside for a moment so that a
+  network it already knows can be joined again. A router that was only slow to
+  start is picked up this way.
+- The same setup can be started by hand from the setup menu, Network, **Set up
+  Wi-Fi again**.
+- This uses NetworkManager (`nmcli`), which Raspberry Pi OS has. On a PC the
+  simulation only pretends: `node box/server.js --window 1920x1080 --lan
+  --wifi-setup` shows the setup screen without touching the network.
+
+**When the address changes.** Routers hand out new addresses now and then. When
+the app cannot reach the box where it was, it looks through the addresses next
+to its own and recognises the box by its certificate.
+
 ## Games
 
 The **Games** tile opens a small collection, each in one HTML file and one

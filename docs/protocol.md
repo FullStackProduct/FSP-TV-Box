@@ -26,10 +26,12 @@ Two ways in:
 | `{"t":"open","app":"youtube-tv"}` | Open an app from the list. |
 | `{"t":"pointer","on":false}` | The pointer was switched off on the phone. The box puts it away, so nothing stays picked out under it. It comes back with the next `move`. |
 | `{"t":"show","url":"https://..."}` | Open a web address on the TV. Only `http` and `https`. |
-| `{"t":"tv","power":"toggle"}` | Turn the TV on or off over HDMI: `on`, `off` or `toggle`. |
+| `{"t":"tv","power":"toggle"}` | `on`, `off` or `toggle`. Off puts the TV in standby over HDMI and the box to sleep; on wakes both. Asleep, the box only answers `tv`, `show`, `ping`, `wifi`, `wifi-join` and `place`. |
 | `{"t":"set","key":"layout","value":"compact"}` | Change how the home screen looks. Keys and values: `layout` (`tiles`, `compact`, `list`), `background` (`grid`, `plain`, `black`, `aurora`), `screensaver` (minutes: `0`, `2`, `5`, `15`), and `branding`, `clock`, `weather` (`true` or `false`). |
 | `{"t":"place","lat":-27.47,"lon":153.03,"name":"Brisbane"}` | Roughly where the phone is, for the weather on the home screen. The box keeps two decimals. |
 | `{"t":"ping","n":123.4}` | The box answers with `pong` and the same `n`. Used to show the delay. |
+| `{"t":"wifi"}` | Ask which network the box is on and which ones it can see. Answered with `wifi`. |
+| `{"t":"wifi-join","ssid":"Home","password":"..."}` | Move the box onto this network. An open network has an empty password. Answered with `wifi-joining`, then `wifi-result`. |
 
 ## Box to phone
 
@@ -37,10 +39,13 @@ Two ways in:
 | --- | --- |
 | `{"t":"welcome","name":"TV box","token":"...","settings":{...},"apps":[...]}` | Paired. Keep the token. `settings` is how the home screen looks now. Each app has `id`, `name`, `note`, `colour` and `input` (`pointer` or `arrows`). |
 | `{"t":"denied"}` | Wrong code or unknown token. |
-| `{"t":"state","tv":"on","app":"youtube","url":"...","title":"...","typing":true,"screen":{"w":1920,"h":1080}}` | What is on the TV. `typing` is true while a text field is selected, which is when the phone shows its keyboard. `app` is `null` on the home screen. `tv` is `on` or `off`. |
+| `{"t":"state","tv":"on","asleep":false,"app":"youtube","url":"...","title":"...","typing":true,"screen":{"w":1920,"h":1080}}` | What is on the TV. `typing` is true while a text field is selected, which is when the phone shows its keyboard. `app` is `null` on the home screen. `tv` is `on` or `off`. `asleep` is true after the box was turned off from a phone. |
 | `{"t":"players","you":2,"count":2}` | Which player this phone is, and how many there are. Sent when a phone joins or leaves. |
 | `{"t":"settings","settings":{...}}` | The home screen settings changed. |
 | `{"t":"pong","n":123.4}` | Answer to `ping`. |
+| `{"t":"wifi","status":{...},"networks":[{"ssid":"Home","signal":82,"secure":true,"current":true}]}` | The box's network. `status` has `on`, `ssid`, `signal` (0 to 100), `wired`, and `setup` when the box has put up its own setup network. `welcome` carries the same `status` as `wifi`. |
+| `{"t":"wifi-joining","ssid":"Home","away":true}` | The box is about to join. With `away` it is leaving the setup network the phone is talking to it on, so this is the last message there. The phone then looks for the box on its own Wi-Fi. |
+| `{"t":"wifi-result","ok":false,"error":"The password was not accepted","ssid":"Home"}` | How it went. Only arrives if the phone can still reach the box. After a failure the box is back on what it had. |
 
 ## More than one phone
 

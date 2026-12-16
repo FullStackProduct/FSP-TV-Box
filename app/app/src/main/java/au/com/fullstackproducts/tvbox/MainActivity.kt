@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
+import android.net.Network
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -35,6 +36,7 @@ import androidx.core.view.updatePadding
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import kotlin.concurrent.thread
+import org.json.JSONArray
 import org.json.JSONObject
 
 class MainActivity : ComponentActivity(), BoxLink.Listener {
@@ -50,6 +52,8 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
     private lateinit var status: TextView
     private lateinit var waitScreen: View
     private lateinit var waitText: TextView
+    private lateinit var waitTitle: TextView
+    private lateinit var waitScan: TextView
     private var breathing: ObjectAnimator? = null
     private lateinit var typeField: EditText
     private lateinit var pad: PadView
@@ -72,6 +76,16 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
     private var typed = ""          // what the phone has sent to the field on the TV so far
     private var settingText = false
 
+    private val setupNet by lazy { SetupNetwork(this) }
+    private var via: Network? = null    // the box's setup network, while the box is being given its Wi-Fi
+    private var asleep = false          // the TV is off and the box is resting
+    private var searching = false       // looking for the box at another address
+    private var moving = false          // the box is changing to the Wi-Fi it was just given
+    private var joining = ""            // the network the box was last asked to join
+    private var wifiDialog: android.app.Dialog? = null
+    private var wifiShow: ((JSONObject, JSONArray) -> Unit)? = null
+    private var wifiSay: ((String) -> Unit)? = null
+
     private val askPlace = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) sharePlace() }
 
     private val scanner = registerForActivityResult(ScanContract()) { result ->
@@ -90,6 +104,8 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
         status = findViewById(R.id.status)
         waitScreen = findViewById(R.id.waitScreen)
         waitText = findViewById(R.id.waitText)
+        waitTitle = findViewById(R.id.waitTitle)
+        waitScan = findViewById(R.id.waitScan)
         typeField = findViewById(R.id.typeField)
         pad = findViewById(R.id.pad)
         power = findViewById(R.id.power)
@@ -123,7 +139,7 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
 
     override fun onStart() {
         super.onStart()
-        if (box != null && link == null) open(box!!)
+        if (box != null && link == null && !moving) open(box!!, via)
         // the pointer is on unless it was turned off the last time
         if (box != null && motion.available && settings.getBoolean("pointer", true)) setPointer(true)
     }
@@ -141,6 +157,8 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
     private fun setUpPairing() {
         findViewById<View>(R.id.waitForget).setOnClickListener { forget() }
         for (id in intArrayOf(R.id.scan, R.id.waitScan)) findViewById<View>(id).setOnClickListener {
+            // on the sleep screen the same button wakes the box
+            if (id == R.id.waitScan && asleep) { haptics.heavy(); link?.tv("on"); return@setOnClickListener }
             scanner.launch(
                 ScanOptions()
                     .setCaptureActivity(ScanActivity::class.java)
@@ -162,37 +180,73 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
         }
     }
 
-    /** Reads a link like tvbox://pair?h=192.168.1.20&p=4501&c=1234&f=<fingerprint>&n=TV%20box */
+    /**
+     * Reads a link like tvbox://pair?h=192.168.1.20&p=4501&c=1234&f=<fingerprint>&n=TV%20box
+     * A box with no Wi-Fi yet adds s and k: the name and password of its own setup network.
+     */
     private fun pairFrom(uri: Uri?): Boolean {
         if (uri == null || uri.scheme != "tvbox" || uri.host != "pair") return false
         val host = uri.getQueryParameter("h") ?: return false
         val code = uri.getQueryParameter("c") ?: return false
-        open(
-            Box(
-                host = host,
-                port = uri.getQueryParameter("p")?.toIntOrNull() ?: DEFAULT_PORT,
-                fingerprint = uri.getQueryParameter("f").orEmpty(),
-                name = uri.getQueryParameter("n") ?: getString(R.string.app_name),
-                code = code,
-            )
+        val target = Box(
+            host = host,
+            port = uri.getQueryParameter("p")?.toIntOrNull() ?: DEFAULT_PORT,
+            fingerprint = uri.getQueryParameter("f").orEmpty(),
+            name = uri.getQueryParameter("n") ?: getString(R.string.app_name),
+            code = code,
         )
+        val ssid = uri.getQueryParameter("s").orEmpty()
+        val key = uri.getQueryParameter("k").orEmpty()
+        if (ssid.isEmpty() || key.isEmpty()) open(target) else joinSetup(target, ssid, key)
         return true
     }
 
-    private fun open(target: Box) {
+    /** The box has no Wi-Fi: join its setup network first, then talk to it there. */
+    private fun joinSetup(target: Box, ssid: String, key: String) {
         link?.stop()
+        link = null
+        up = false
+        moving = false
+        if (!setupNet.supported) {
+            box = null
+            showPairing()
+            note(getString(R.string.setup_old, ssid, key))
+            return
+        }
+        box = target
+        boxName.text = target.name
+        showWait(R.string.setup_title, getString(R.string.setup_join))
+        setupNet.join(ssid, key) { network ->
+            if (network == null) {
+                box = null
+                showPairing()
+                note(getString(R.string.setup_refused))
+            } else open(target, network)
+        }
+    }
+
+    private fun open(target: Box, over: Network? = null) {
+        link?.stop()
+        if (over == null) setupNet.leave()
+        via = over
         box = target
         up = false
+        asleep = false
         boxName.text = target.name
         showWaiting()
         showStatus()
-        link = BoxLink(target, this).also { it.start() }
+        link = BoxLink(target, this, over).also { it.start() }
     }
 
     private fun forget() {
         setPointer(false)
         link?.stop()
         link = null
+        setupNet.leave()
+        via = null
+        moving = false
+        asleep = false
+        wifiDialog?.dismiss()
         box = null
         prefs.edit().clear().apply()
         showPairing()
@@ -225,8 +279,16 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
 
     private fun showPairing() = showOnly(pairScreen)
 
-    private fun showWaiting() {
-        waitText.text = getString(R.string.wait_text, box?.name?.ifBlank { null } ?: getString(R.string.app_name))
+    private fun boxCalled() = box?.name?.ifBlank { null } ?: getString(R.string.app_name)
+
+    private fun showWaiting() = showWait(R.string.wait_title, getString(R.string.wait_text, boxCalled()))
+
+    /** The waiting screen, with what it is waiting for. Asleep, its button wakes the box. */
+    private fun showWait(title: Int, text: String) {
+        waitTitle.setText(title)
+        waitText.text = text
+        waitScan.setText(if (asleep) R.string.turn_on else R.string.scan)
+        findViewById<View>(R.id.waitForget).visibility = if (asleep) View.INVISIBLE else View.VISIBLE
         if (boxTyping) { boxTyping = false; showTyping(false) }
         showOnly(waitScreen)
     }
@@ -273,10 +335,11 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
             PopupMenu(this, anchor).apply {
                 menu.add(0, 1, 0, R.string.pointer_settings)
                 menu.add(0, 3, 1, R.string.screen_settings)
-                menu.add(0, 4, 2, R.string.performance)
-                menu.add(0, 2, 3, R.string.forget)
+                menu.add(0, 5, 2, R.string.wifi)
+                menu.add(0, 4, 3, R.string.performance)
+                menu.add(0, 2, 4, R.string.forget)
                 setOnMenuItemClickListener { item ->
-                    when (item.itemId) { 1 -> pointerSettings(); 3 -> screenSettings(); 4 -> performance(); else -> forget() }
+                    when (item.itemId) { 1 -> pointerSettings(); 3 -> screenSettings(); 4 -> performance(); 5 -> wifiSheet(); else -> forget() }
                     true
                 }
                 show()
@@ -485,6 +548,167 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
         dialog.show()
     }
 
+    // ---- the box's Wi-Fi ----
+
+    /** The networks the box can see. Choosing one and typing its password moves the box onto it. */
+    private fun wifiSheet() {
+        if (wifiDialog != null) return
+        val view = layoutInflater.inflate(R.layout.wifi, null)
+        val line = view.findViewById<TextView>(R.id.wifiStatus)
+        val scroll = view.findViewById<View>(R.id.wifiScroll)
+        val list = view.findViewById<LinearLayout>(R.id.wifiList)
+        val password = view.findViewById<EditText>(R.id.wifiPassword)
+        val join = view.findViewById<TextView>(R.id.wifiJoin)
+        val dp = resources.displayMetrics.density
+        var chosen = ""
+        var secure = true
+
+        fun choosing(on: Boolean) {
+            scroll.visibility = if (on) View.GONE else View.VISIBLE
+            join.visibility = if (on) View.VISIBLE else View.GONE
+            password.visibility = if (on && secure) View.VISIBLE else View.GONE
+            if (!on) keyboard.hideSoftInputFromWindow(password.windowToken, 0)
+        }
+        fun send() {
+            val word = password.text.toString()
+            if (chosen.isEmpty() || (secure && word.length < 8)) return
+            choosing(false)
+            scroll.visibility = View.GONE
+            joining = chosen
+            line.text = getString(R.string.wifi_joining, chosen)
+            link?.wifiJoin(chosen, if (secure) word else "")
+        }
+        join.setOnClickListener { haptics.click(); send() }
+        password.setOnEditorActionListener { _, _, _ -> send(); true }
+
+        wifiSay = { text -> line.text = text }
+        wifiShow = { status, networks ->
+            choosing(false)
+            list.removeAllViews()
+            val on = status.optString("ssid")
+            line.text = when {
+                networks.length() == 0 -> getString(R.string.wifi_none)
+                !status.isNull("setup") -> getString(R.string.wifi_nothing)
+                on.isNotEmpty() -> getString(R.string.wifi_now, on)
+                else -> ""
+            }
+            for (n in 0 until networks.length()) {
+                val net = networks.optJSONObject(n) ?: continue
+                val name = net.optString("ssid")
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                    setBackgroundResource(R.drawable.key)
+                    setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0)
+                    isClickable = true
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (52 * dp).toInt()).apply { bottomMargin = (8 * dp).toInt() }
+                }
+                row.addView(TextView(this).apply {
+                    text = name
+                    setTextColor(getColor(R.color.paper))
+                    textSize = 16f
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                })
+                row.addView(TextView(this).apply {
+                    val notes = listOfNotNull(
+                        if (net.optBoolean("current")) getString(R.string.wifi_current) else null,
+                        if (!net.optBoolean("secure", true)) getString(R.string.wifi_open) else null,
+                        getString(R.string.percent, net.optInt("signal")),
+                    )
+                    text = notes.joinToString("  ·  ")
+                    setTextColor(getColor(if (net.optBoolean("current")) R.color.elec else R.color.grey))
+                    textSize = 13f
+                })
+                row.setOnClickListener {
+                    haptics.click()
+                    chosen = name
+                    secure = net.optBoolean("secure", true)
+                    password.setText("")
+                    password.hint = getString(R.string.wifi_password, name)
+                    line.text = name
+                    choosing(true)
+                    if (secure) { password.requestFocus(); keyboard.showSoftInput(password, InputMethodManager.SHOW_IMPLICIT) }
+                }
+                list.addView(row)
+            }
+        }
+
+        line.text = getString(R.string.wifi_looking)
+        link?.wifi()
+
+        val dialog = android.app.Dialog(this, R.style.Sheet)
+        dialog.setContentView(view)
+        dialog.window?.apply {
+            setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
+            setGravity(android.view.Gravity.BOTTOM)
+            setDimAmount(0.5f)
+            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        }
+        dialog.setOnDismissListener { wifiDialog = null; wifiShow = null; wifiSay = null }
+        view.findViewById<View>(R.id.done).setOnClickListener { dialog.dismiss() }
+        wifiDialog = dialog
+        dialog.show()
+    }
+
+    override fun onWifi(status: JSONObject, networks: JSONArray) { wifiShow?.invoke(status, networks) }
+
+    override fun onWifiJoining(ssid: String, away: Boolean) {
+        joining = ssid
+        wifiSay?.invoke(getString(R.string.wifi_joining, ssid))
+        if (!away) return
+        // the box is leaving its setup network for the real one; the phone goes back to its own Wi-Fi and looks for it there
+        moving = true
+        wifiDialog?.dismiss()
+        link?.stop()
+        link = null
+        up = false
+        setupNet.leave()
+        via = null
+        showWait(R.string.setup_title, getString(R.string.setup_moving, ssid))
+        waitText.postDelayed({ lookAfterSetup(0) }, 4000)
+    }
+
+    private fun lookAfterSetup(round: Int) {
+        val target = box
+        if (!moving || target == null) return
+        if (round >= 20) {
+            moving = false
+            showWait(R.string.wait_title, getString(R.string.setup_lost))
+            return
+        }
+        Finder.find(this, target.port, target.fingerprint) { host ->
+            if (!moving || box == null) return@find
+            if (host != null) { moving = false; open(box!!.copy(host = host)) }
+            else waitText.postDelayed({ lookAfterSetup(round + 1) }, 2500)
+        }
+    }
+
+    override fun onWifiResult(ok: Boolean, error: String) {
+        wifiSay?.invoke(if (ok) getString(R.string.wifi_done, joining) else getString(R.string.wifi_failed, error.ifBlank { getString(R.string.wait_title) }))
+        if (!ok) waitText.postDelayed({ if (wifiDialog != null) link?.wifi() }, 2500)
+    }
+
+    /** The box is not answering where it was. Routers hand out new addresses now and then, so it is looked for by its certificate. */
+    override fun onUnreachable(tries: Int) {
+        val target = box ?: return
+        if (moving || asleep) return
+        if (waitScreen.visibility == View.VISIBLE && tries >= 2) {
+            waitText.text = getString(if (searching) R.string.wait_search else R.string.wait_far, boxCalled(), target.host)
+        }
+        if (via != null || searching || target.fingerprint.isEmpty() || (tries != 2 && tries % 6 != 0)) return
+        searching = true
+        Finder.find(this, target.port, target.fingerprint) { host ->
+            searching = false
+            val now = box
+            if (host != null && now != null && now.fingerprint == target.fingerprint && host != now.host && !up) {
+                if (now.token.isNotEmpty()) prefs.edit().putString("host", host).apply()
+                open(now.copy(host = host))
+            }
+        }
+    }
+
     // ---- a link shared from another app ----
 
     /** Picks the web address out of what another app shared. It is sent as soon as the box is connected. */
@@ -571,10 +795,17 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
         note(getString(R.string.denied))
     }
 
-    override fun onUp() { up = true; showRemote(); showStatus(); sharePlace(); sendLink(); if (!pointerOn) link?.pointer(false) }
+    override fun onUp() {
+        up = true
+        showRemote(); showStatus(); sharePlace(); sendLink()
+        if (!pointerOn) link?.pointer(false)
+        // a box with no Wi-Fi yet: go straight to choosing one
+        if (link?.needsWifi == true) wifiSheet()
+    }
 
     override fun onDown() {
         up = false; lag = -1; lags.clear(); showStatus()
+        if (asleep) { asleep = false; if (box != null && !moving) showWaiting() }
         // a short drop on the Wi-Fi comes back by itself; only a longer one takes the controls away
         remoteScreen.postDelayed({ if (!up && box != null && remoteScreen.visibility == View.VISIBLE) showWaiting() }, 1500)
     }
@@ -586,7 +817,18 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
         lagShown?.invoke()
     }
 
-    override fun onState(app: String?, typing: Boolean, tvOn: Boolean) {
+    override fun onState(app: String?, typing: Boolean, tvOn: Boolean, asleep: Boolean) {
+        // off from the phone puts the box to sleep; the remote makes way for one button that wakes it
+        if (asleep != this.asleep) {
+            this.asleep = asleep
+            if (asleep) {
+                setPointer(false)
+                showWait(R.string.asleep_title, getString(R.string.asleep_text, boxCalled()))
+            } else if (up) {
+                showRemote()
+                if (motion.available && settings.getBoolean("pointer", true)) setPointer(true)
+            }
+        }
         power.isSelected = tvOn
         // the button glows green while the TV is on
         power.elevation = (if (tvOn) 14 else 4) * resources.displayMetrics.density

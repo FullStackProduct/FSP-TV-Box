@@ -22,6 +22,7 @@ const { Tv } = require('./tv');
 const { Media } = require('./media');
 const { Vpn } = require('./vpn');
 const { System } = require('./system');
+const { Wifi } = require('./wifi');
 const { Browser, defaultProfile } = require('./browser');
 
 const args = process.argv.slice(2);
@@ -131,10 +132,10 @@ const screenApi = {
     let url;
     try { url = new URL(String(address)); } catch (e) { return false; }
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+    if (asleep || tv.power === 'off') await power('on');   // sending something to a TV that is off turns it on
     state.app = LINK.id;
     await browser.send('Emulation.setUserAgentOverride', { userAgent: defaultAgent });
     await browser.send('Page.navigate', { url: url.href });
-    if (tv.power === 'off') tv.set('on').then(announce, () => {});   // sending something to a TV that is off turns it on
     return true;
   },
 
@@ -239,6 +240,7 @@ const tv = new Tv();
 const media = new Media({ extra: opt('media', process.env.TVBOX_MEDIA || ''), fallback: path.join(LOCAL, 'media') });
 const vpn = new Vpn(LOCAL);
 const system = new System({ root: ROOT, real: process.platform === 'linux' && flag('kiosk') });
+const wifi = new Wifi({ real: process.platform === 'linux' && flag('kiosk') });
 
 // How the home screen looks. Changed from the phone, kept between restarts.
 const settingsFile = path.join(LOCAL, 'settings.json');
@@ -273,7 +275,7 @@ function setupInfo() {
   return {
     name: NAME, settings, choices: CHOICES,
     system: system.info(media.roots().map((r) => r.dir)),
-    network: { addresses: addresses(), lan: lanOn, port: LAN_PORT },
+    network: { addresses: addresses(), lan: lanOn, port: LAN_PORT, wifi: wifi.view() },
     vpn: vpn.status(),
     phones: { paired: tokens.length, here: [...clients].filter((c) => c.ok && c.remote).length, code: pairCode, lan: lanOn },
     tv: { real: tv.real, power: tv.power, address: tv.address },
@@ -294,19 +296,43 @@ async function setupDo(m) {
       fs.writeFileSync(tokenFile, '[]');
       for (const c of [...clients]) if (c.remote) c.ws.close();
       break;
-    case 'tv': await tv.set(m.power).then(announce, () => {}); break;
+    case 'tv': await power(m.power); break;
     case 'power': return { ...setupInfo(), done: await system.power(m.how) };
     case 'vpn-provider': await vpn.choose(m.provider); break;
     case 'vpn-sign-in': await vpn.signIn(String(m.token || '').trim()); break;
     case 'vpn-sign-out': await vpn.signOut(); break;
     case 'vpn-place': await vpn.place(m.place); break;
     case 'vpn': await vpn.set(!!m.on); break;
+    case 'wifi-setup': await enterSetup(); break;
   }
   return setupInfo();
 }
 
+// Off from the phone means the TV goes to standby and the box goes to sleep: the
+// picture is switched off and the browser shows an empty page, so nothing is
+// drawn or played. The service keeps listening, which is how the phone wakes it.
+let asleep = false;
+async function power(want) {
+  if (want === 'toggle') want = asleep || tv.power === 'off' ? 'on' : 'off';
+  if (want !== 'on' && want !== 'off') return;
+  if (want === 'off') {
+    asleep = true;
+    announce();
+    await tv.set('off').catch(() => {});
+    await browser.send('Page.navigate', { url: HOME + 'asleep.html' }).catch(() => {});
+    await system.screen(false);
+  } else {
+    const was = asleep;
+    asleep = false;
+    if (await system.screen(true)) await sleep(1500);   // the TV has to see the box again before it can be woken
+    await tv.set('on').catch(() => {});
+    if (was) await screenApi.home().catch(() => {});
+  }
+  announce();
+}
+
 const isLocal = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
-const publicState = () => ({ t: 'state', tv: tv.power, app: state.app, url: state.url, title: state.title, typing: state.typing, screen: state.screen });
+const publicState = () => ({ t: 'state', tv: asleep ? 'off' : tv.power, asleep, app: state.app, url: state.url, title: state.title, typing: state.typing, screen: state.screen });
 function announce() {
   const msg = JSON.stringify(publicState());
   for (const c of clients) if (c.ok && c.ws.readyState === 1) c.ws.send(msg);
@@ -337,7 +363,7 @@ const toGame = (player, what) => browser.fire('Runtime.evaluate', { expression: 
 function welcome(c, token) {
   c.ok = true;
   seat(c);
-  c.ws.send(JSON.stringify({ t: 'welcome', name: NAME, token, settings, player: c.player, apps: tiles() }));
+  c.ws.send(JSON.stringify({ t: 'welcome', name: NAME, token, settings, player: c.player, apps: tiles(), wifi: wifi.view() }));
   c.ws.send(JSON.stringify(publicState()));
 }
 
@@ -359,6 +385,8 @@ function onMessage(c, raw) {
     return c.ws.send(JSON.stringify({ t: 'denied' }));
   }
   if (!c.ok) return;
+  // asleep, the box only listens for being woken and for questions about itself
+  if (asleep && !['tv', 'show', 'ping', 'wifi', 'wifi-join', 'place'].includes(m.t)) return;
 
   const n = (v) => (Number.isFinite(v) ? Math.max(-4000, Math.min(4000, v)) : 0);
   seat(c);
@@ -382,11 +410,58 @@ function onMessage(c, raw) {
     case 'back': return screenApi.back();
     case 'open': return typeof m.app === 'string' && screenApi.open(m.app).catch(() => {});
     case 'show': return typeof m.url === 'string' && screenApi.showLink(m.url).catch(() => {});
-    case 'tv': return tv.set(m.power).then(announce, () => {});
+    case 'tv': return power(m.power);
     case 'set': return setSetting(m.key, m.value);
     case 'place': return weather.setPlace(m.lat, m.lon, m.name);
     case 'ping': return c.ws.send(JSON.stringify({ t: 'pong', n: m.n }));
+    case 'wifi': return wifi.scan().then((networks) => say(c, { t: 'wifi', status: wifi.view(), networks }), () => {});
+    case 'wifi-join': return typeof m.ssid === 'string' && joinFrom(c, m.ssid, typeof m.password === 'string' ? m.password : '');
   }
+}
+
+// ---------------------------------------------------------------- the box's network
+
+const say = (c, m) => { if (c.ws.readyState === 1) c.ws.send(JSON.stringify(m)); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const started = Date.now();
+let setupSince = 0;
+let watching = false;
+
+// The setup network goes up when the box has no network of its own. A phone that
+// scans the code on the TV joins it and tells the box which Wi-Fi to use.
+async function enterSetup() {
+  const up = await wifi.startSetup();
+  if (up) setupSince = Date.now();
+  return !!up;
+}
+
+async function watchNetwork() {
+  if (watching || wifi.busy) return;
+  watching = true;
+  try {
+    const now = await wifi.status();
+    if (!now.real) return;
+    if (!now.on && !wifi.setup && Date.now() - started > 25000) await enterSetup();
+    else if (wifi.setup && Date.now() - setupSince > 4 * 60 * 1000 && ![...clients].some((c) => c.ok && c.remote)) {
+      // nobody came: step aside for a moment so a network the box already knows can be joined again
+      const again = wifi.setup;
+      await wifi.stopSetup();
+      await sleep(25000);
+      if (!(await wifi.status()).on) await wifi.startSetup(again);
+      setupSince = Date.now();
+    }
+  } catch (e) { console.error('Network check failed: ' + e.message); } finally { watching = false; }
+}
+
+// A phone has chosen a network. When it came in over the setup network, the box is
+// about to drop off that network, so the phone is told first.
+async function joinFrom(c, ssid, password) {
+  const away = !!wifi.setup && wifi.real;
+  say(c, { t: 'wifi-joining', ssid, away });
+  if (away) await sleep(600);
+  const r = await wifi.join(ssid, password);
+  if (!r.ok && away) setupSince = Date.now();
+  say(c, { t: 'wifi-result', ok: r.ok, error: r.error || '', ssid });
 }
 
 // ---------------------------------------------------------------- web server
@@ -394,7 +469,9 @@ function onMessage(c, raw) {
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
 const FOLDERS = { '/home/': path.join(__dirname, 'home'), '/apps/': path.join(__dirname, 'apps'), '/remote/': path.join(ROOT, 'remote') };
 
+// where a phone finds the box: on the home network, or on the box's own setup network
 function addresses() {
+  if (wifi.setup) return [wifi.setupAddress()];
   return Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i.address);
 }
 
@@ -408,7 +485,7 @@ function handle(req, res) {
     // the home screen asks these; nothing outside the box may
     if (!isLocal(req)) return json(403, { error: 'only from the box itself' });
     if (url.pathname === '/api/apps') return json(200, tiles());
-    if (url.pathname === '/api/info') return json(200, { name: NAME, settings, tv: { power: tv.power, real: tv.real }, vpn: { on: vpn.now.on, place: vpn.now.place }, code: pairCode, lan: lanOn, port: LAN_PORT, addresses: addresses(), remotes: [...clients].filter((c) => c.ok).length, players: [...clients].filter((c) => c.player).map((c) => c.player).sort() });
+    if (url.pathname === '/api/info') return json(200, { name: NAME, settings, tv: { power: tv.power, real: tv.real }, vpn: { on: vpn.now.on, place: vpn.now.place }, asleep, code: pairCode, lan: lanOn, port: LAN_PORT, addresses: addresses(), wifi: wifi.view(), remotes: [...clients].filter((c) => c.ok).length, players: [...clients].filter((c) => c.player).map((c) => c.player).sort() });
     if (url.pathname === '/api/setup') return json(200, setupInfo());
     if (url.pathname === '/api/setup/do') {
       // only the setup page itself may change things, not a website open in the same browser
@@ -482,7 +559,9 @@ let fingerprint = '';
 // What the QR code on the TV says: where the box is, the pairing code, and the
 // fingerprint of the box's certificate so the app can be sure it is talking to this box.
 function pairLink() {
-  return 'tvbox://pair?h=' + addresses()[0] + '&p=' + LAN_PORT + '&c=' + pairCode + '&f=' + fingerprint + '&n=' + encodeURIComponent(NAME);
+  const link = 'tvbox://pair?h=' + addresses()[0] + '&p=' + LAN_PORT + '&c=' + pairCode + '&f=' + fingerprint + '&n=' + encodeURIComponent(NAME);
+  // on the setup network the phone also needs to know which network to join first
+  return wifi.setup && wifi.real ? link + '&s=' + encodeURIComponent(wifi.setup.ssid) + '&k=' + wifi.setup.key : link;
 }
 
 function qrSvg(text) {
@@ -524,10 +603,14 @@ async function main() {
   }
   await screenApi.start();
   setInterval(() => screenApi.measure(), 5000).unref();
+  await wifi.tidy();
+  if (flag('wifi-setup')) await enterSetup();   // to look at the setup screen without pulling the network
+  watchNetwork();
+  setInterval(watchNetwork, 5000).unref();
   console.log('Home screen is up. Phone on USB: run "npm run phone".');
 }
 
-const stop = () => { browser.close(); process.exit(0); };
+const stop = () => { browser.close(); wifi.stopSetup().finally(() => process.exit(0)); };
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);
 main().catch((e) => { console.error(e.message); browser.close(); process.exit(1); });

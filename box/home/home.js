@@ -266,6 +266,54 @@ setInterval(() => {
 }, 5000);
 if (location.hash === '#saver') startSaver();   // to look at it without waiting
 
+// the Wi-Fi mark in the corner
+function network(el, w) {
+  el.hidden = false;
+  el.className = el.className.replace(/ (s[123]|off)\b/g, '');
+  let text;
+  if (w.joining) { text = 'Joining ' + w.joining; el.classList.add('s1'); }
+  else if (w.setup) { text = 'No Wi-Fi yet'; el.classList.add('off'); }
+  else if (!w.on) { text = 'No network'; el.classList.add('off'); }
+  else if (w.wired && !w.ssid) text = 'Cable';
+  else { text = w.ssid || 'Connected'; el.classList.add(w.signal >= 60 || !w.real ? 's3' : w.signal >= 35 ? 's2' : 's1'); }
+  el.lastElementChild.textContent = text;
+}
+
+// What the waiting screen says. With no network the box puts up its own, and the
+// same code then takes the phone through choosing a Wi-Fi.
+function waitingFor(i, w, reach) {
+  const set = (id, html) => { const el = document.getElementById(id); if (el.innerHTML !== html) el.innerHTML = html; };
+  const byHand = document.getElementById('byhand');
+  byHand.className = 'by-hand';
+  document.getElementById('wait-row').hidden = !reach || !!w.joining;
+  if (w.joining) {
+    set('wait-label', 'Wi-Fi setup');
+    set('wait-title', 'Joining the network');
+    byHand.replaceChildren('Connecting to ' + w.joining + '. This takes up to half a minute.');
+  } else if (w.setup) {
+    set('wait-label', 'Wi-Fi setup');
+    set('wait-title', 'Connect this box to Wi-Fi');
+    set('step1', 'Open the <b>FSP TV Box</b> app on your phone');
+    set('step2', 'Tap <b>Scan the code on the TV</b> and point the camera here');
+    set('step3', 'Choose your Wi-Fi on the phone and type its password');
+    if (w.failed) { byHand.className = 'by-hand warn'; byHand.replaceChildren('Could not join ' + w.failed + '. Check the password and scan again.'); }
+    else byHand.replaceChildren('The phone will ask to join ' + w.setup.ssid + ' for a moment. That is this box.');
+  } else if (!reach) {
+    set('wait-label', 'Starting');
+    set('wait-title', 'Looking for a network');
+    byHand.replaceChildren('If the box finds none, it will show a code here to set up Wi-Fi from your phone.');
+  } else {
+    set('wait-label', 'Waiting for a phone');
+    set('wait-title', 'Pair your phone to start');
+    set('step1', 'Put your phone on the same Wi-Fi as this box' + (w.ssid ? ': <b></b>' : ''));
+    if (w.ssid) document.querySelector('#step1 b').textContent = w.ssid;
+    set('step2', 'Open the <b>FSP TV Box</b> app');
+    set('step3', 'Tap <b>Scan the code on the TV</b> and point the camera here');
+    const code = document.createElement('em'); code.textContent = i.code;
+    byHand.replaceChildren('No camera? Open https://' + i.addresses[0] + ':' + i.port + ' on the phone and type ', code);
+  }
+}
+
 let lastRemotes = -1;
 async function info() {
   try {
@@ -276,15 +324,15 @@ async function info() {
     document.getElementById('standby').hidden = !(i.tv && !i.tv.real && i.tv.power === 'off');
     // No phone yet: the waiting screen with the code to scan covers the home screen.
     // The code is asked for again when the address or the code changes.
-    const waiting = !i.remotes && i.lan && i.addresses.length > 0;
-    const key = waiting ? i.addresses[0] + i.code : '';
+    const w = i.wifi || {};
+    const waiting = !i.remotes && i.lan;
+    const reach = i.addresses.length > 0;   // there is somewhere for a phone to find the box
+    const key = waiting && reach ? i.addresses[0] + i.code + (w.setup ? w.setup.ssid : '') : '';
     const qr = document.getElementById('qr');
-    if (waiting && qr.dataset.key !== key) { qr.dataset.key = key; qr.src = '/api/pair.svg?' + Date.now(); }
-    const byHand = document.getElementById('byhand');
-    if (waiting) {
-      const code = document.createElement('em'); code.textContent = i.code;
-      byHand.replaceChildren('No camera? Open https://' + i.addresses[0] + ':' + i.port + ' on the phone and type ', code);
-    }
+    if (key && qr.dataset.key !== key) { qr.dataset.key = key; qr.src = '/api/pair.svg?' + Date.now(); }
+    network(document.getElementById('net'), w);
+    network(document.getElementById('wait-net'), w);
+    if (waiting) waitingFor(i, w, reach);
     const wait = document.getElementById('wait');
     if (wait.hidden !== !waiting) {
       wait.hidden = !waiting;
