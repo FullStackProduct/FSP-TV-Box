@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">TV Box</string>
+    <string name="app_name">FSP TV Box</string>
     <string name="brand">Full Stack Products</string>
     <string name="pair_title">Pair with your TV box</string>
-    <string name="pair_text">Turn on the box. When no phone is connected, the TV shows a code in the bottom left corner.</string>
+    <string name="pair_text">Turn on the box. When no phone is connected, the TV shows a code to scan.</string>
     <string name="scan">Scan the code on the TV</string>
     <string name="by_hand">Or type what is written next to the code</string>
     <string name="address">Address, like 192.168.1.20</string>
@@ -24,4 +24,13 @@
     <string name="forget">Forget this box</string>
     <string name="pad">Control pad</string>
     <string name="pad_hint">Tap to move  ·  swipe to scroll  ·  hold for back</string>
+    <string name="pointer_settings">Pointer settings</string>
+    <string name="speed">Speed</string>
+    <string name="speed_note">How far the pointer goes when you turn the phone.</string>
+    <string name="filter">Filter</string>
+    <string name="filter_note">Higher ignores more of the small movements of your hand.</string>
+    <string name="times">%1$.1f×</string>
+    <string name="percent">%1$d%%</string>
+    <string name="reset">Reset</string>
+    <string name="done">Done</string>
 </resources>

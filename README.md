@@ -40,7 +40,7 @@ To use a phone on the same Wi-Fi:
 npm run sim:lan
 ```
 
-The home screen now shows a code in the bottom left corner. Scan it with the
+Until a phone is paired the screen shows a code. Scan it with the
 Android app, or open the address written next to it in the phone's browser and
 type the four digits. This needs `openssl` on the PC, to make the certificate
 the phone connection is encrypted with. Your firewall may ask whether to allow
@@ -49,7 +49,7 @@ Node.js on the local network.
 `npm start` runs the browser full screen, the way the box will. Close it with
 Alt+F4.
 
-## The Android app
+## The Android app, FSP TV Box
 
 Open `app/` in Android Studio and run it, or from a terminal:
 
@@ -66,7 +66,8 @@ The remote is one big pad, made to be used without looking down:
 - Swipe to scroll.
 - Hold a finger still for back.
 - **Pointer** turns the phone into a pointer you aim by moving it. While it is
-  on, OK clicks where the pointer is.
+  on, OK clicks where the pointer is. Its speed, and how much hand shake
+  is ignored, are set under the three dots.
 - **Type** brings up the keyboard. It also comes up by itself when a text field
   is selected on the TV.
 
@@ -75,10 +76,11 @@ The remote is one big pad, made to be used without looking down:
 Apps are web pages, listed in `box/apps.json`:
 
 ```json
-{ "id": "search", "name": "Web", "note": "Search and browse", "url": "https://search.brave.com/", "input": "pointer", "colour": "#2F80FF" }
+{ "id": "search", "name": "Web", "note": "Search and browse", "url": "https://search.brave.com/", "input": "pointer", "colour": "#2F80FF", "icon": "brave.svg" }
 ```
 
-`input` says how the app is best steered, `pointer` or `arrows`. A `userAgent`
+`input` says how the app is best steered, `pointer` or `arrows`. `icon` is a
+file in `box/home/icons/`. A `userAgent`
 can be added for sites that have a TV layout.
 
 ## How pairing works

@@ -3,7 +3,7 @@
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/ink_deep">
+    android:background="@drawable/backdrop">
 
     <!-- shown until the phone is paired with a box -->
     <ScrollView
@@ -156,6 +156,8 @@
     <!-- the remote -->
     <LinearLayout
         android:id="@+id/remoteScreen"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"

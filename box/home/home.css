@@ -1,64 +1,169 @@
 /* The home screen. Sizes are in vw so the layout is the same on any 16:9 screen.
    Movement uses transform and opacity only, which the graphics chip handles by itself. */
 
+@font-face { font-family: Archivo; font-weight: 800; src: url(fonts/archivo-latin-800-normal.woff2) format("woff2"); }
+@font-face { font-family: Archivo; font-weight: 900; src: url(fonts/archivo-latin-900-normal.woff2) format("woff2"); }
+@font-face { font-family: Inter; font-weight: 400; src: url(fonts/inter-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: Inter; font-weight: 600; src: url(fonts/inter-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "DM Mono"; font-weight: 400; src: url(fonts/dm-mono-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "DM Mono"; font-weight: 500; src: url(fonts/dm-mono-latin-500-normal.woff2) format("woff2"); }
+
+:root {
+  --ink: #0E1220; --ink-2: #1B2236; --line: #2A3350;
+  --paper: #F5F1E8; --grey: #8A93A6;
+  /* the dot grid, over a soft light from the top left, darkening towards the edges */
+  --backdrop:
+    radial-gradient(var(--ink-2) 0.08vw, transparent 0.09vw) 0 0 / 1.6vw 1.6vw,
+    radial-gradient(120vw 70vw at 18% -10%, #1A2340 0%, transparent 60%),
+    radial-gradient(90vw 60vw at 100% 110%, #05070D 0%, transparent 65%),
+    var(--ink);
+  /* raised surfaces: lit from above, with a shadow below */
+  --raised: linear-gradient(180deg, #232C46 0%, #171D30 100%);
+  --lift: 0 0.1vw 0 rgba(255, 255, 255, 0.06) inset, 0 0.7vw 1.4vw rgba(0, 0, 0, 0.38), 0 0.15vw 0.3vw rgba(0, 0, 0, 0.3);
+  --mech: #FF5A1F; --elec: #14C8A0; --code: #2F80FF; --spark: #FFC533;
+}
+
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
-  background: #0B0E18;
-  color: #F5F1E8;
-  font-family: Inter, "Segoe UI", Roboto, system-ui, sans-serif;
+  background: var(--backdrop);
+  color: var(--paper);
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
   display: flex; flex-direction: column;
-  padding: 3.2vw 4.6vw;
+  padding: 3.4vw 5vw 3vw;
   overflow: hidden;
   cursor: none;
   user-select: none;
 }
 
-header { display: flex; justify-content: space-between; align-items: baseline; }
-.name { font-size: 1.25vw; font-weight: 600; letter-spacing: 0.02em; color: #8A93A6; }
-.clock { display: flex; align-items: baseline; gap: 1.2vw; }
-#time { font-size: 2.6vw; font-weight: 700; font-variant-numeric: tabular-nums; }
-#date { font-size: 1.25vw; color: #8A93A6; }
+/* small upper-case labels, as in the brand guide */
+.label {
+  font-family: "DM Mono", Consolas, monospace; font-weight: 500;
+  font-size: 0.82vw; letter-spacing: 0.16em; text-transform: uppercase;
+  color: var(--grey);
+}
+
+header { display: flex; justify-content: space-between; align-items: flex-start; }
+.brand { display: flex; align-items: center; gap: 1.1vw; }
+.mark { width: 2.5vw; height: 3.1vw; display: block; }
+.name { font-family: Archivo, sans-serif; font-weight: 900; font-size: 1.7vw; letter-spacing: -0.01em; line-height: 1.1; }
+.brand .label { margin-top: 0.35vw; }
+.clock { text-align: right; }
+#time { text-shadow: 0 0.3vw 0.9vw rgba(0, 0, 0, 0.45); font-family: Archivo, sans-serif; font-weight: 800; font-size: 3.4vw; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.clock .label { margin-top: 0.6vw; }
 
 main { flex: 1; display: flex; flex-direction: column; justify-content: center; }
-h1 { font-size: 2.9vw; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 2.6vw; }
+#count { margin-bottom: 1.2vw; }
 
-.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.6vw; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.2vw; }
 .tile {
   position: relative;
-  height: 15.5vw;
-  border: 0; border-radius: 1.1vw;
-  background: #1B2236;
+  height: 17vw;
+  border: 0.1vw solid var(--line); border-radius: 0.5vw;
+  background: var(--raised);
+  box-shadow: var(--lift);
   color: inherit; font: inherit; text-align: left;
-  padding: 1.6vw;
-  display: flex; flex-direction: column; justify-content: flex-end;
+  padding: 1.5vw 1.5vw 1.4vw;
+  display: flex; flex-direction: column;
   cursor: none;
   outline: none;
-  transition: transform 0.16s ease-out, background-color 0.16s;
+  transition: transform 0.14s ease-out, border-color 0.14s, background-color 0.14s;
   transform: translateZ(0);
 }
-.tile::before {
-  content: ""; position: absolute; left: 1.6vw; top: 1.6vw;
-  width: 3.4vw; height: 0.75vw; border-radius: 0.4vw; background: var(--c);
-}
-.tile::after {
-  content: ""; position: absolute; inset: 0; border-radius: inherit;
-  border: 0.26vw solid var(--c); opacity: 0; transition: opacity 0.16s;
-}
-.tile b { font-size: 2vw; font-weight: 800; letter-spacing: -0.01em; }
-.tile span { font-size: 1.15vw; color: #8A93A6; margin-top: 0.3vw; }
-.tile:hover, .tile:focus-visible, .tile.on { transform: scale(1.045); background: #232C45; }
-.tile:hover::after, .tile:focus-visible::after, .tile.on::after { opacity: 1; }
-.tile:active { transform: scale(0.98); }
+.tile .top { display: flex; justify-content: space-between; align-items: center; }
+.tile .top { align-items: flex-start; }
+.tile .icon { width: 3.6vw; height: 3.6vw; display: block; filter: drop-shadow(0 0.3vw 0.5vw rgba(0, 0, 0, 0.45)); }
+.tile b { margin-top: auto; font-family: Archivo, sans-serif; font-weight: 900; font-size: 2.5vw; letter-spacing: -0.02em; line-height: 1; }
+.tile .note { font-size: 1.05vw; color: var(--grey); margin-top: 0.6vw; }
+.tile .how { margin-top: 1.2vw; padding-top: 0.9vw; border-top: 0.1vw solid var(--line); transition: color 0.14s; }
 
-footer { display: flex; justify-content: space-between; align-items: flex-end; font-size: 1.1vw; color: #8A93A6; }
-.pair { display: flex; align-items: center; gap: 1.4vw; }
-.pair[hidden] { display: none; }
-.pair img { width: 9.5vw; height: 9.5vw; border-radius: 0.7vw; display: block; }
-.pair div { display: flex; flex-direction: column; gap: 0.35vw; }
-.pair b { color: #F5F1E8; font-size: 1.5vw; font-weight: 700; }
-.pair .by-hand { font-family: "DM Mono", Consolas, monospace; color: #5A6377; font-size: 0.95vw; margin-top: 0.3vw; }
-.remote b { color: #F5F1E8; font-weight: 600; }
-.remote .code { font-family: "DM Mono", Consolas, monospace; font-size: 1.5vw; color: #FFC533; letter-spacing: 0.12em; margin-left: 0.4vw; }
-.remote .dot { display: inline-block; width: 0.7vw; height: 0.7vw; border-radius: 50%; background: #5A6377; margin-right: 0.6vw; }
-.remote .dot.on { background: #14C8A0; }
+/* the selected tile: outlined in its own colour */
+.tile:hover, .tile:focus {
+  transform: translateY(-0.6vw) scale(1.02); border-color: var(--c);
+  background: linear-gradient(180deg, #2A3453 0%, #1B2238 100%);
+  box-shadow: 0 0.1vw 0 rgba(255, 255, 255, 0.08) inset, 0 1.6vw 2.6vw rgba(0, 0, 0, 0.5), 0 0 2.4vw color-mix(in srgb, var(--c) 28%, transparent);
+}
+.tile:hover::after, .tile:focus::after {
+  content: ""; position: absolute; inset: -0.1vw; border-radius: inherit;
+  border: 0.24vw solid var(--c); pointer-events: none;
+}
+.tile:hover .how, .tile:focus .how { color: var(--c); }
+.tile:active { transform: translateY(-0.2vw); }
+
+footer { display: flex; justify-content: space-between; align-items: center; }
+.remote[hidden] { display: none; }
+.remote { display: flex; align-items: center; gap: 0.7vw; }
+.remote .dot { width: 0.6vw; height: 0.6vw; border-radius: 50%; background: var(--line); }
+.remote .dot.on { background: var(--elec); }
+
+/* the help button in the corner, and the guide it opens */
+.help {
+  width: 3.4vw; height: 3.4vw; border-radius: 50%;
+  border: 0.14vw solid var(--line); background: var(--raised); box-shadow: var(--lift); color: var(--paper);
+  font-family: Archivo, sans-serif; font-weight: 800; font-size: 1.6vw; line-height: 1;
+  cursor: none; outline: none;
+  transition: transform 0.14s ease-out, border-color 0.14s, color 0.14s;
+}
+.help:hover, .help:focus { border-color: var(--spark); color: var(--spark); transform: scale(1.12); }
+
+.guide {
+  position: fixed; inset: 0; z-index: 5;
+  background: var(--backdrop);
+  display: flex; flex-direction: column; justify-content: center;
+  padding: 3.4vw 5vw;
+}
+.guide[hidden] { display: none; }
+.guide h2 { font-family: Archivo, sans-serif; font-weight: 900; font-size: 3.2vw; letter-spacing: -0.02em; margin: 0.8vw 0 3vw; }
+.steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1.2vw; }
+.step {
+  border: 0.1vw solid var(--line); border-radius: 0.5vw; background: var(--raised); box-shadow: var(--lift);
+  padding: 1.6vw 1.5vw 1.5vw; display: flex; flex-direction: column;
+}
+.step svg { width: 9vw; height: 11.25vw; align-self: center; margin-bottom: 1.6vw; }
+.step b { font-family: Archivo, sans-serif; font-weight: 800; font-size: 1.55vw; letter-spacing: -0.01em; margin-top: 0.6vw; }
+.step span { font-size: 1vw; line-height: 1.4; color: var(--grey); margin-top: 0.5vw; }
+.guide .close { margin-top: 2.6vw; }
+
+.step svg { filter: drop-shadow(0 0.4vw 0.6vw rgba(0, 0, 0, 0.4)); }
+.step .pad { fill: var(--ink); stroke: var(--line); stroke-width: 1.5; }
+.step .ln { fill: none; stroke: var(--grey); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.step .fill { stroke: none; }
+.step .touch { fill-opacity: 0.22; stroke: none; }
+.step .faint { opacity: 0.4; }
+.step .mech { stroke: var(--mech); } .step .fill.mech, .step .touch.mech { fill: var(--mech); }
+.step .elec { stroke: var(--elec); } .step .fill.elec { fill: var(--elec); }
+.step .code { stroke: var(--code); } .step .fill.code { fill: var(--code); }
+.step .ink { stroke: var(--ink); }
+.step .fill.spark { fill: var(--spark); }
+.step .fill.paper { fill: var(--paper); }
+
+/* the waiting screen, shown until a phone is paired */
+.wait {
+  position: fixed; inset: 0; z-index: 6;
+  background: var(--backdrop);
+  display: grid; grid-template-columns: 2fr 3fr; align-items: center;
+  padding: 3.4vw 5vw;
+}
+.wait[hidden] { display: none; }
+.wait-brand { display: flex; flex-direction: column; align-items: flex-start; padding-left: 4vw; }
+.wait-name { font-family: Archivo, sans-serif; font-weight: 900; font-size: 3vw; letter-spacing: -0.02em; margin: 2.4vw 0 0.6vw; }
+.wait-pair { border-left: 0.1vw solid var(--line); padding-left: 5vw; }
+.wait-pair h2 { font-family: Archivo, sans-serif; font-weight: 900; font-size: 3.2vw; letter-spacing: -0.02em; margin: 0.8vw 0 2.6vw; }
+.wait-row { display: flex; align-items: center; gap: 3vw; }
+.wait-row img { width: 15vw; height: 15vw; border-radius: 0.5vw; display: block; flex: none; box-shadow: 0 1.2vw 2.4vw rgba(0, 0, 0, 0.5); }
+.wait ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1.5vw; }
+.wait li { display: flex; align-items: baseline; gap: 1.2vw; font-size: 1.35vw; line-height: 1.35; color: var(--grey); }
+.wait li i { font-style: normal; color: var(--elec); flex: none; }
+.wait li b { color: var(--paper); font-weight: 600; }
+.by-hand { font-family: "DM Mono", Consolas, monospace; color: var(--grey); font-size: 0.95vw; margin-top: 2.4vw; }
+.by-hand em { font-style: normal; color: var(--spark); letter-spacing: 0.12em; }
+
+/* the mark moves a little while it waits: it floats, the gear turns, the trace and the prompt tick */
+.logo { width: 13vw; height: 16.06vw; display: block; filter: drop-shadow(0 1.2vw 1.4vw rgba(0, 0, 0, 0.45)); animation: float 6s ease-in-out infinite; will-change: transform; }
+.logo .gear { transform-box: fill-box; transform-origin: center; animation: turn 14s linear infinite; }
+.logo .trace { animation: slide 3s ease-in-out infinite; }
+.logo .prompt { animation: nudge 1.5s ease-in-out infinite; }
+@keyframes float { 50% { transform: translateY(-0.7vw); } }
+@keyframes turn { to { transform: rotate(360deg); } }
+@keyframes slide { 50% { transform: translateX(14px); } }
+@keyframes nudge { 50% { transform: translateX(9px); } }

@@ -12,6 +12,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.PopupMenu
+import android.widget.SeekBar
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.core.view.ViewCompat
@@ -23,6 +24,7 @@ import com.journeyapps.barcodescanner.ScanOptions
 class MainActivity : ComponentActivity(), BoxLink.Listener {
 
     private val prefs by lazy { getSharedPreferences("box", Context.MODE_PRIVATE) }
+    private val settings by lazy { getSharedPreferences("settings", Context.MODE_PRIVATE) }
     private val keyboard by lazy { getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager }
 
     private lateinit var pairScreen: View
@@ -36,6 +38,7 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
     private lateinit var pointer: TextView
 
     private lateinit var motion: Motion
+    private val haptics by lazy { Haptics(this) }
     private var link: BoxLink? = null
     private var box: Box? = null
     private var up = false
@@ -73,6 +76,8 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
         }
 
         motion = Motion(this) { dx, dy -> link?.move(dx, dy) }
+        motion.speed = settings.getFloat("speed", 1f)
+        motion.filter = settings.getFloat("filter", 0.3f)
 
         setUpPairing()
         setUpRemote()
@@ -199,15 +204,16 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
         pad.onScroll = { dx, dy -> link?.scroll(dx, dy) }
         pad.onBack = { link?.back() }
 
-        pointer.setOnClickListener { setPointer(!pointerOn) }
-        findViewById<View>(R.id.home).setOnClickListener { link?.home() }
-        findViewById<View>(R.id.play).setOnClickListener { link?.key("MediaPlayPause") }
-        findViewById<View>(R.id.type).setOnClickListener { showTyping(typeField.visibility != View.VISIBLE) }
+        pointer.setOnClickListener { haptics.click(); setPointer(!pointerOn) }
+        findViewById<View>(R.id.home).setOnClickListener { haptics.click(); link?.home() }
+        findViewById<View>(R.id.play).setOnClickListener { haptics.click(); link?.key("MediaPlayPause") }
+        findViewById<View>(R.id.type).setOnClickListener { haptics.click(); showTyping(typeField.visibility != View.VISIBLE) }
 
         findViewById<View>(R.id.more).setOnClickListener { anchor ->
             PopupMenu(this, anchor).apply {
-                menu.add(R.string.forget)
-                setOnMenuItemClickListener { forget(); true }
+                menu.add(0, 1, 0, R.string.pointer_settings)
+                menu.add(0, 2, 1, R.string.forget)
+                setOnMenuItemClickListener { item -> if (item.itemId == 1) pointerSettings() else forget(); true }
                 show()
             }
         }
@@ -250,6 +256,47 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
         pointer.setTextColor(colour)
         pointer.compoundDrawables[1]?.mutate()?.setTint(colour)
         pad.pointerOn = on
+    }
+
+    /** Two sliders: how fast the pointer moves, and how much hand shake is ignored. They apply as they are dragged. */
+    private fun pointerSettings() {
+        val view = layoutInflater.inflate(R.layout.pointer_settings, null)
+        val speedValue = view.findViewById<TextView>(R.id.speedValue)
+        val filterValue = view.findViewById<TextView>(R.id.filterValue)
+
+        fun show() {
+            speedValue.text = getString(R.string.times, motion.speed)
+            filterValue.text = getString(R.string.percent, (motion.filter * 100).toInt())
+        }
+        fun slider(id: Int, start: Int, changed: (Int) -> Unit) = view.findViewById<SeekBar>(id).apply {
+            progress = start
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) { changed(value); show() }
+                override fun onStartTrackingTouch(bar: SeekBar) {}
+                override fun onStopTrackingTouch(bar: SeekBar) {
+                    settings.edit().putFloat("speed", motion.speed).putFloat("filter", motion.filter).apply()
+                }
+            })
+        }
+        // speed runs from 0.3 to 3 times, in steps of 0.1
+        val speed = slider(R.id.speed, ((motion.speed - 0.3f) * 10).toInt()) { motion.speed = 0.3f + it / 10f }
+        val filter = slider(R.id.filter, (motion.filter * 100).toInt()) { motion.filter = it / 100f }
+        view.findViewById<View>(R.id.reset).setOnClickListener {
+            speed.progress = 7
+            filter.progress = 30
+            settings.edit().putFloat("speed", motion.speed).putFloat("filter", motion.filter).apply()
+        }
+        show()
+
+        val dialog = android.app.Dialog(this, R.style.Sheet)
+        dialog.setContentView(view)
+        dialog.window?.apply {
+            setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
+            setGravity(android.view.Gravity.BOTTOM)
+            setDimAmount(0.35f)   // the pad stays visible, to try the pointer while the sliders are open
+        }
+        view.findViewById<View>(R.id.done).setOnClickListener { dialog.dismiss() }
+        dialog.show()
     }
 
     private fun clearTyped() {

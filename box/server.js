@@ -103,7 +103,8 @@ const screenApi = {
 
   back() {
     const app = APPS.find((a) => a.id === state.app);
-    if (app && app.input === 'arrows') this.key('Escape'); else browser.evaluate('history.back()').catch(() => {});
+    // on the home screen there is nowhere to go back to: Escape closes the guide if it is open
+    if (!app || app.input === 'arrows') this.key('Escape'); else browser.evaluate('history.back()').catch(() => {});
   },
 
   // Movement arrives in small steps, many times a second. Steps that arrive
@@ -172,7 +173,7 @@ function announce() {
 
 function welcome(c, token) {
   c.ok = true;
-  c.ws.send(JSON.stringify({ t: 'welcome', name: NAME, token, apps: APPS.map(({ id, name, note, colour, input }) => ({ id, name, note, colour, input })) }));
+  c.ws.send(JSON.stringify({ t: 'welcome', name: NAME, token, apps: APPS.map(({ id, name, note, colour, input, icon }) => ({ id, name, note, colour, input, icon })) }));
   c.ws.send(JSON.stringify(publicState()));
 }
 
@@ -211,7 +212,7 @@ function onMessage(c, raw) {
 
 // ---------------------------------------------------------------- web server
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
 const FOLDERS = { '/home/': path.join(__dirname, 'home'), '/apps/': path.join(__dirname, 'apps'), '/remote/': path.join(ROOT, 'remote') };
 
 function addresses() {
@@ -227,7 +228,7 @@ function handle(req, res) {
   if (url.pathname.startsWith('/api/')) {
     // the home screen asks these; nothing outside the box may
     if (!isLocal(req)) return json(403, { error: 'only from the box itself' });
-    if (url.pathname === '/api/apps') return json(200, APPS.map(({ id, name, note, colour }) => ({ id, name, note, colour })));
+    if (url.pathname === '/api/apps') return json(200, APPS.map(({ id, name, note, colour, input, icon }) => ({ id, name, note, colour, input, icon })));
     if (url.pathname === '/api/info') return json(200, { name: NAME, code: pairCode, lan: lanOn, port: LAN_PORT, addresses: addresses(), remotes: [...clients].filter((c) => c.ok).length });
     if (url.pathname === '/api/pair.svg') {
       if (!lanOn || !addresses().length) { res.writeHead(404); return res.end(); }

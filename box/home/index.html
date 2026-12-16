@@ -8,27 +8,89 @@
 </head>
 <body>
 <header>
-  <div class="name" id="name">TV box</div>
-  <div class="clock"><span id="time"></span><span id="date"></span></div>
+  <div class="brand">
+    <img class="mark" src="mark.svg" alt="">
+    <div>
+      <div class="name" id="name">TV box</div>
+      <div class="label">Full Stack Products</div>
+    </div>
+  </div>
+  <div class="clock">
+    <div id="time"></div>
+    <div class="label" id="date"></div>
+  </div>
 </header>
 
 <main>
-  <h1>What do you want to watch?</h1>
+  <div class="label" id="count">Apps</div>
   <div class="tiles" id="tiles"></div>
 </main>
 
 <footer>
-  <div class="pair" id="pair" hidden>
-    <img id="qr" alt="Pairing code">
-    <div>
-      <b>Pair your phone</b>
-      <span>Open the TV box app and scan this code.</span>
-      <span class="by-hand" id="byhand"></span>
+  <div class="remote label" id="remote"></div>
+  <button class="help" id="help" aria-label="How to use the phone">?</button>
+</footer>
+
+<!-- shown until a phone is paired -->
+<div class="wait" id="wait" hidden>
+  <div class="wait-brand">
+    <svg class="logo" viewBox="0 0 272 336" aria-hidden="true"><g transform="translate(0 0) scale(1) translate(-120 -88)"><mask id="m13" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><rect width="512" height="512" fill="#fff"/><path class="gear" d="M368.63 142.43L377.69 147.76L374.14 156.33L363.97 153.7A27 27 0 0 1 357.7 159.97L360.33 170.14L351.76 173.69L346.43 164.63A27 27 0 0 1 337.57 164.63L332.24 173.69L323.67 170.14L326.3 159.97A27 27 0 0 1 320.03 153.7L309.86 156.33L306.31 147.76L315.37 142.43A27 27 0 0 1 315.37 133.57L306.31 128.24L309.86 119.67L320.03 122.3A27 27 0 0 1 326.3 116.03L323.67 105.86L332.24 102.31L337.57 111.37A27 27 0 0 1 346.43 111.37L351.76 102.31L360.33 105.86L357.7 116.03A27 27 0 0 1 363.97 122.3L374.14 119.67L377.69 128.24L368.63 133.57A27 27 0 0 1 368.63 142.43Z"/><circle cx="342" cy="138" r="11" fill="#fff"/><g class="trace"><path d="M230 256H276" stroke="#000" stroke-width="13" stroke-linecap="round" fill="none"/><circle cx="276" cy="256" r="19"/><circle cx="276" cy="256" r="7" fill="#fff"/></g><path class="prompt" d="M152 350L180 374L152 398" stroke="#000" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" fill="none"/></mask><g mask="url(#m13)"><rect x="120" y="88" width="272" height="100" rx="20" fill="#FF5A1F"/><rect x="120" y="206" width="204" height="100" rx="20" fill="#14C8A0"/><rect x="120" y="324" width="100" height="100" rx="20" fill="#2F80FF"/></g></g></svg>
+
+    <div class="wait-name">TV box</div>
+    <div class="label">Full Stack Products</div>
+  </div>
+  <div class="wait-pair">
+    <div class="label">Waiting for a phone</div>
+    <h2>Pair your phone to start</h2>
+    <div class="wait-row">
+      <img id="qr" alt="Pairing code">
+      <ol>
+        <li><i class="label">01</i><span>Put your phone on the same Wi-Fi as this box</span></li>
+        <li><i class="label">02</i><span>Open the <b>FSP TV Box</b> app</span></li>
+        <li><i class="label">03</i><span>Tap <b>Scan the code on the TV</b> and point the camera here</span></li>
+      </ol>
+    </div>
+    <div class="by-hand" id="byhand"></div>
+  </div>
+</div>
+
+<div class="guide" id="guide" hidden>
+  <div class="label">Using your phone</div>
+  <h2>One pad does it all</h2>
+  <div class="steps">
+    <div class="step">
+      <svg viewBox="0 0 120 150" aria-hidden="true"><rect x="6" y="6" width="108" height="138" rx="14" class="pad"/><path d="M-7 4L0 -4L7 4" transform="translate(60 24) rotate(0)" class="ln "/><path d="M-7 4L0 -4L7 4" transform="translate(96 75) rotate(90)" class="ln mech"/><path d="M-7 4L0 -4L7 4" transform="translate(60 126) rotate(180)" class="ln "/><path d="M-7 4L0 -4L7 4" transform="translate(24 75) rotate(270)" class="ln "/><circle cx="96" cy="75" r="15" class="touch mech"/></svg>
+      <div class="label">01</div>
+      <b>Tap an edge</b>
+      <span>Move up, down, left or right</span>
+    </div>
+    <div class="step">
+      <svg viewBox="0 0 120 150" aria-hidden="true"><rect x="6" y="6" width="108" height="138" rx="14" class="pad"/><circle cx="60" cy="75" r="24" class="ln elec"/><circle cx="60" cy="75" r="7" class="fill elec"/></svg>
+      <div class="label">02</div>
+      <b>Tap the middle</b>
+      <span>OK. Opens what is selected</span>
+    </div>
+    <div class="step">
+      <svg viewBox="0 0 120 150" aria-hidden="true"><rect x="6" y="6" width="108" height="138" rx="14" class="pad"/><path d="M60 108V42" class="ln code"/><path d="M50 52L60 42L70 52" class="ln code"/><circle cx="60" cy="108" r="9" class="fill code"/></svg>
+      <div class="label">03</div>
+      <b>Swipe</b>
+      <span>Scroll the page</span>
+    </div>
+    <div class="step">
+      <svg viewBox="0 0 120 150" aria-hidden="true"><rect x="6" y="6" width="108" height="138" rx="14" class="pad"/><circle cx="60" cy="75" r="26" class="fill spark"/><path d="M71 75H49M58 65L48 75L58 85" class="ln ink"/></svg>
+      <div class="label">04</div>
+      <b>Hold</b>
+      <span>Back. Let go when the circle is full</span>
+    </div>
+    <div class="step">
+      <svg viewBox="0 0 120 150" aria-hidden="true"><rect x="6" y="6" width="108" height="138" rx="14" class="pad"/><path d="M48 58L76 74L63 78L58 92Z" class="fill paper"/><path d="M28 58A30 30 0 0 0 28 92M92 58A30 30 0 0 1 92 92" class="ln elec"/><path d="M18 50A44 44 0 0 0 18 100M102 50A44 44 0 0 1 102 100" class="ln elec faint"/></svg>
+      <div class="label">05</div>
+      <b>Pointer</b>
+      <span>Turn it on, then aim the phone at the TV</span>
     </div>
   </div>
-  <div class="remote" id="remote"></div>
-  <div class="hint" id="hint">Point the phone and tap, or use the arrows</div>
-</footer>
+  <div class="label close">Press anything to close</div>
+</div>
 
 <script src="home.js"></script>
 </body>

@@ -6,7 +6,8 @@
     "url": "https://www.youtube.com/tv",
     "colour": "#FF5A1F",
     "input": "arrows",
-    "userAgent": "Mozilla/5.0 (SMART-TV; Linux; Tizen 6.5) AppleWebKit/537.36 (KHTML, like Gecko) 85.0.4183.93/6.5 TV Safari/537.36"
+    "userAgent": "Mozilla/5.0 (SMART-TV; Linux; Tizen 6.5) AppleWebKit/537.36 (KHTML, like Gecko) 85.0.4183.93/6.5 TV Safari/537.36",
+    "icon": "youtube.svg"
   },
   {
     "id": "youtube",
@@ -14,7 +15,8 @@
     "note": "Website",
     "url": "https://www.youtube.com/",
     "colour": "#FFC533",
-    "input": "pointer"
+    "input": "pointer",
+    "icon": "youtube.svg"
   },
   {
     "id": "search",
@@ -22,7 +24,8 @@
     "note": "Search and browse",
     "url": "https://search.brave.com/",
     "colour": "#2F80FF",
-    "input": "pointer"
+    "input": "pointer",
+    "icon": "brave.svg"
   },
   {
     "id": "targets",
@@ -30,6 +33,7 @@
     "note": "A pointer game",
     "url": "/apps/targets/",
     "colour": "#14C8A0",
-    "input": "pointer"
+    "input": "pointer",
+    "icon": "targets.svg"
   }
 ]

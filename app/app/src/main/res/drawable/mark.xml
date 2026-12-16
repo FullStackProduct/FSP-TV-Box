@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- the Full Stack Products mark: three bars, one per discipline -->
+<!-- the Full Stack Products mark: three bars, with a gear, a circuit trace and a code chevron cut out of them -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="27dp" android:height="34dp" android:viewportWidth="272" android:viewportHeight="336">
-    <path android:fillColor="#FF5A1F" android:pathData="M20,0h232a20,20 0,0 1,20 20v60a20,20 0,0 1,-20 20h-232a20,20 0,0 1,-20 -20v-60a20,20 0,0 1,20 -20z" />
-    <path android:fillColor="#14C8A0" android:pathData="M20,118h164a20,20 0,0 1,20 20v60a20,20 0,0 1,-20 20h-164a20,20 0,0 1,-20 -20v-60a20,20 0,0 1,20 -20z" />
-    <path android:fillColor="#2F80FF" android:pathData="M20,236h60a20,20 0,0 1,20 20v60a20,20 0,0 1,-20 20h-60a20,20 0,0 1,-20 -20v-60a20,20 0,0 1,20 -20z" />
+    <group android:translateX="-120" android:translateY="-88">
+        <path android:fillColor="#FF5A1F" android:fillType="evenOdd" android:pathData="M140,88h232a20,20 0,0 1,20,20v60a20,20 0,0 1,-20,20h-232a20,20 0,0 1,-20,-20v-60a20,20 0,0 1,20,-20zM368.63 142.43L377.69 147.76L374.14 156.33L363.97 153.7A27 27 0 0 1 357.7 159.97L360.33 170.14L351.76 173.69L346.43 164.63A27 27 0 0 1 337.57 164.63L332.24 173.69L323.67 170.14L326.3 159.97A27 27 0 0 1 320.03 153.7L309.86 156.33L306.31 147.76L315.37 142.43A27 27 0 0 1 315.37 133.57L306.31 128.24L309.86 119.67L320.03 122.3A27 27 0 0 1 326.3 116.03L323.67 105.86L332.24 102.31L337.57 111.37A27 27 0 0 1 346.43 111.37L351.76 102.31L360.33 105.86L357.7 116.03A27 27 0 0 1 363.97 122.3L374.14 119.67L377.69 128.24L368.63 133.57A27 27 0 0 1 368.63 142.43ZM331,138a11,11 0,1 0,22,0a11,11 0,1 0,-22,0z" />
+        <path android:fillColor="#14C8A0" android:fillType="evenOdd" android:pathData="M140,206h164a20,20 0,0 1,20,20v60a20,20 0,0 1,-20,20h-164a20,20 0,0 1,-20,-20v-60a20,20 0,0 1,20,-20zM230,249.5L258.146,249.5A19,19 0,1 1,258.146 262.5L230,262.5A6.5,6.5 0,0 1,230 249.5ZM269,256a7,7 0,1 0,14,0a7,7 0,1 0,-14,0z" />
+        <path android:fillColor="#2F80FF" android:fillType="evenOdd" android:pathData="M140,324h60a20,20 0,0 1,20,20v60a20,20 0,0 1,-20,20h-60a20,20 0,0 1,-20,-20v-60a20,20 0,0 1,20,-20zM156.556,344.685L184.556,368.685A7,7 0,0 1,184.556 379.315L156.556,403.315A7,7 0,0 1,147.444 392.685L169.244,374L147.444,355.315A7,7 0,0 1,156.556 344.685Z" />
+    </group>
 </vector>

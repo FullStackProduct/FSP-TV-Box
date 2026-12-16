@@ -6,6 +6,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import kotlin.math.abs
+import kotlin.math.sign
 import kotlin.math.sqrt
 
 /**
@@ -28,12 +29,22 @@ class Motion(context: Context, private val onMove: (dx: Float, dy: Float) -> Uni
 
     /** While true the pointer stays put, so the hand can be brought back to the middle. */
     var paused = false
+
+    /** How far the pointer goes for a given turn of the phone. 1 is the normal speed. */
     var speed = 1f
+
+    /** From 0 to 1. Higher ignores more of the small movements of a hand, at the cost of a little lag. */
+    var filter = 0.3f
+
+    private var smoothYaw = 0f
+    private var smoothPitch = 0f
 
     val available get() = gyro != null
 
     fun start() {
         last = 0
+        smoothYaw = 0f
+        smoothPitch = 0f
         sensors.registerListener(this, gyro, SensorManager.SENSOR_DELAY_GAME)
         sensors.registerListener(this, gravitySensor, SensorManager.SENSOR_DELAY_UI)
     }
@@ -51,17 +62,27 @@ class Motion(context: Context, private val onMove: (dx: Float, dy: Float) -> Uni
 
         val (wx, wy, wz) = e.values                        // radians a second
         val g = sqrt(gravity[0] * gravity[0] + gravity[1] * gravity[1] + gravity[2] * gravity[2]).coerceAtLeast(0.1f)
-        var yaw = Math.toDegrees(((wx * gravity[0] + wy * gravity[1] + wz * gravity[2]) / g).toDouble()).toFloat()
-        var pitch = Math.toDegrees(wx.toDouble()).toFloat()
-        if (abs(yaw) < STILL) yaw = 0f
-        if (abs(pitch) < STILL) pitch = 0f
-        if (yaw != 0f || pitch != 0f) onMove(-yaw * dt * GAIN * speed, -pitch * dt * GAIN * speed)
+        val yaw = Math.toDegrees(((wx * gravity[0] + wy * gravity[1] + wz * gravity[2]) / g).toDouble()).toFloat()
+        val pitch = Math.toDegrees(wx.toDouble()).toFloat()
+
+        // smooth out the shake, then drop what is left below the "still" speed
+        val keep = 1f - 0.8f * filter
+        smoothYaw += (yaw - smoothYaw) * keep
+        smoothPitch += (pitch - smoothPitch) * keep
+        val still = STILL_MIN + (STILL_MAX - STILL_MIN) * filter
+        val dx = pastStill(smoothYaw, still)
+        val dy = pastStill(smoothPitch, still)
+        if (dx != 0f || dy != 0f) onMove(-dx * dt * GAIN * speed, -dy * dt * GAIN * speed)
     }
+
+    /** Takes the still speed off, so the pointer starts moving gently instead of jumping. */
+    private fun pastStill(v: Float, still: Float) = if (abs(v) <= still) 0f else v - sign(v) * still
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
     private companion object {
         const val GAIN = 34f      // pixels, on a screen 1920 wide, for each degree turned
-        const val STILL = 0.7f    // degrees a second below which the phone counts as still
+        const val STILL_MIN = 0.2f    // degrees a second below which the phone counts as still, with the filter at 0
+        const val STILL_MAX = 4f      // and with the filter at 1
     }
 }
