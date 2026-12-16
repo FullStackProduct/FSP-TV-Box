@@ -62,6 +62,8 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
     private var box: Box? = null
     private var up = false
     private var lag = -1L
+    private val lags = ArrayDeque<Long>()          // the last minute of measurements, oldest first
+    private var lagShown: (() -> Unit)? = null     // set while the performance sheet is open
     private var screen = JSONObject()   // how the TV's home screen looks, as the box last told us
     private var player = 0   // which player this phone is when more than one is connected, otherwise 0
     private var pendingLink: String? = null   // shared from another app, waiting for the connection
@@ -271,9 +273,10 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
             PopupMenu(this, anchor).apply {
                 menu.add(0, 1, 0, R.string.pointer_settings)
                 menu.add(0, 3, 1, R.string.screen_settings)
-                menu.add(0, 2, 2, R.string.forget)
+                menu.add(0, 4, 2, R.string.performance)
+                menu.add(0, 2, 3, R.string.forget)
                 setOnMenuItemClickListener { item ->
-                    when (item.itemId) { 1 -> pointerSettings(); 3 -> screenSettings(); else -> forget() }
+                    when (item.itemId) { 1 -> pointerSettings(); 3 -> screenSettings(); 4 -> performance(); else -> forget() }
                     true
                 }
                 show()
@@ -307,6 +310,7 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
     private fun setPointer(on: Boolean) {
         if (on && !motion.available) {
             status.text = getString(R.string.no_gyro)
+            status.visibility = View.VISIBLE
             return
         }
         if (on == pointerOn) return
@@ -438,12 +442,47 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
     }
 
     private fun showStatus() {
-        status.text = when {
-            !up -> getString(R.string.connecting)
-            lag >= 0 -> getString(R.string.connected) + "  " + lag + " ms"
-            else -> getString(R.string.connected)
+        // only worth a line when there is more than one phone: which player this one is
+        status.text = if (up && player > 0) getString(R.string.player, player) else ""
+        status.visibility = if (status.text.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    /** The delay between phone and box: now, usually, at worst, and as a graph of the last minute. */
+    private fun performance() {
+        val view = layoutInflater.inflate(R.layout.performance, null)
+        val now = view.findViewById<TextView>(R.id.lagNow)
+        val usual = view.findViewById<TextView>(R.id.lagUsual)
+        val worst = view.findViewById<TextView>(R.id.lagWorst)
+        val verdict = view.findViewById<TextView>(R.id.lagVerdict)
+        val graph = view.findViewById<LagGraph>(R.id.lagGraph)
+        fun ms(value: Long?) = if (value == null || value < 0) getString(R.string.lag_none) else getString(R.string.ms, value.toInt())
+
+        fun show() {
+            val middle = lags.sorted().getOrNull(lags.size / 2)
+            now.text = ms(lag)
+            usual.text = ms(middle)
+            worst.text = ms(lags.maxOrNull())
+            graph.samples = lags.toList()
+            verdict.text = when {
+                middle == null -> ""
+                middle < 60 -> getString(R.string.lag_good)
+                middle < 150 -> getString(R.string.lag_fair)
+                else -> getString(R.string.lag_poor)
+            }
         }
-        if (up && player > 0) status.text = getString(R.string.player, player) + "  " + status.text
+        show()
+        lagShown = ::show
+
+        val dialog = android.app.Dialog(this, R.style.Sheet)
+        dialog.setContentView(view)
+        dialog.window?.apply {
+            setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
+            setGravity(android.view.Gravity.BOTTOM)
+            setDimAmount(0.35f)
+        }
+        dialog.setOnDismissListener { lagShown = null }
+        view.findViewById<View>(R.id.done).setOnClickListener { dialog.dismiss() }
+        dialog.show()
     }
 
     // ---- a link shared from another app ----
@@ -535,15 +574,27 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
     override fun onUp() { up = true; showRemote(); showStatus(); sharePlace(); sendLink(); if (!pointerOn) link?.pointer(false) }
 
     override fun onDown() {
-        up = false; lag = -1; showStatus()
+        up = false; lag = -1; lags.clear(); showStatus()
         // a short drop on the Wi-Fi comes back by itself; only a longer one takes the controls away
         remoteScreen.postDelayed({ if (!up && box != null && remoteScreen.visibility == View.VISIBLE) showWaiting() }, 1500)
     }
 
-    override fun onLag(ms: Long) { lag = ms; showStatus() }
+    override fun onLag(ms: Long) {
+        lag = ms
+        lags.addLast(ms)
+        while (lags.size > LagGraph.SLOTS) lags.removeFirst()
+        lagShown?.invoke()
+    }
 
     override fun onState(app: String?, typing: Boolean, tvOn: Boolean) {
         power.isSelected = tvOn
+        // the button glows green while the TV is on
+        power.elevation = (if (tvOn) 14 else 4) * resources.displayMetrics.density
+        if (Build.VERSION.SDK_INT >= 28) {
+            val glow = if (tvOn) getColor(R.color.elec) else 0xFF000000.toInt()
+            power.outlineSpotShadowColor = glow
+            power.outlineAmbientShadowColor = glow
+        }
         power.contentDescription = getString(if (tvOn) R.string.tv_off else R.string.tv_on)
         // the keyboard comes up when a text field is selected on the TV, and goes away with it
         if (typing != boxTyping) {

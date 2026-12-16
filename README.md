@@ -73,6 +73,11 @@ The remote is one big square pad, made to be used without looking down:
   app remembers where you put it, and whether the pointer was on.
 - **TV screen**, under the three dots, changes how the home screen looks: its
   layout and background, and whether the branding, clock and weather show.
+- **Performance**, under the three dots, shows how long the box takes to answer
+  the phone, with a graph of the last minute.
+- The power button is green while the TV is on.
+- The controls only show while the app is connected. Until then it says so, and
+  offers to scan the code again.
 - **Type** brings up the keyboard. It also comes up by itself when a text field
   is selected on the TV.
 
