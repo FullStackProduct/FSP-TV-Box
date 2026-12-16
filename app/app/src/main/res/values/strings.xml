@@ -16,14 +16,12 @@
     <string name="connecting">Connecting</string>
     <string name="connected">Connected</string>
     <string name="pointer">Pointer</string>
-    <string name="pointer_on">Pointer on</string>
-    <string name="recentre">Hold to re-centre</string>
     <string name="no_gyro">This phone has no gyroscope, so it cannot be used as a pointer.</string>
-    <string name="back">Back</string>
     <string name="home">Home</string>
     <string name="type">Type</string>
     <string name="play">Play</string>
     <string name="type_here">Type here</string>
     <string name="forget">Forget this box</string>
-    <string name="scroll">Scroll</string>
+    <string name="pad">Control pad</string>
+    <string name="pad_hint">Tap to move  ·  swipe to scroll  ·  hold for back</string>
 </resources>

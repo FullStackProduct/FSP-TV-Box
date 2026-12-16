@@ -156,7 +156,7 @@ class BoxLink(private var box: Box, private val listener: Listener) {
     private fun say(type: String) = send(JSONObject().put("t", type))
 
     fun move(dx: Float, dy: Float) = send(JSONObject().put("t", "move").put("dx", dx.toDouble()).put("dy", dy.toDouble()))
-    fun scroll(dy: Float) = send(JSONObject().put("t", "scroll").put("dx", 0).put("dy", dy.toDouble()))
+    fun scroll(dx: Float, dy: Float) = send(JSONObject().put("t", "scroll").put("dx", dx.toDouble()).put("dy", dy.toDouble()))
     fun key(name: String) = send(JSONObject().put("t", "key").put("key", name))
     fun text(s: String) = send(JSONObject().put("t", "text").put("text", s))
     fun click() = say("click")

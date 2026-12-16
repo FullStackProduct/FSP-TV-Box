@@ -1,13 +1,11 @@
 package au.com.fullstackproducts.tvbox
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
-import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
@@ -34,9 +32,8 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
     private lateinit var status: TextView
     private lateinit var dot: View
     private lateinit var typeField: EditText
-    private lateinit var dpad: DpadView
+    private lateinit var pad: PadView
     private lateinit var pointer: TextView
-    private lateinit var recentre: View
 
     private lateinit var motion: Motion
     private var link: BoxLink? = null
@@ -64,9 +61,8 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
         status = findViewById(R.id.status)
         dot = findViewById(R.id.dot)
         typeField = findViewById(R.id.typeField)
-        dpad = findViewById(R.id.dpad)
+        pad = findViewById(R.id.pad)
         pointer = findViewById(R.id.pointer)
-        recentre = findViewById(R.id.recentre)
 
         // keep clear of the status bar, the navigation bar and the keyboard
         val root = findViewById<View>(R.id.root)
@@ -190,29 +186,20 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
 
     // ---- the remote ----
 
-    @SuppressLint("ClickableViewAccessibility")
     private fun setUpRemote() {
-        dpad.onPress = { part ->
+        pad.onTap = { part ->
             when (part) {
-                DpadView.Part.UP -> link?.key("ArrowUp")
-                DpadView.Part.DOWN -> link?.key("ArrowDown")
-                DpadView.Part.LEFT -> link?.key("ArrowLeft")
-                DpadView.Part.RIGHT -> link?.key("ArrowRight")
-                DpadView.Part.OK -> if (pointerOn) link?.click() else link?.key("Enter")
+                PadView.Tap.UP -> link?.key("ArrowUp")
+                PadView.Tap.DOWN -> link?.key("ArrowDown")
+                PadView.Tap.LEFT -> link?.key("ArrowLeft")
+                PadView.Tap.RIGHT -> link?.key("ArrowRight")
+                PadView.Tap.OK -> if (pointerOn) link?.click() else link?.key("Enter")
             }
         }
-        findViewById<ScrollStrip>(R.id.strip).onScroll = { dy -> link?.scroll(dy) }
+        pad.onScroll = { dx, dy -> link?.scroll(dx, dy) }
+        pad.onBack = { link?.back() }
 
         pointer.setOnClickListener { setPointer(!pointerOn) }
-        recentre.setOnTouchListener { v, e ->
-            when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { motion.paused = true; v.isPressed = true }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { motion.paused = false; v.isPressed = false }
-            }
-            true
-        }
-
-        findViewById<View>(R.id.back).setOnClickListener { link?.back() }
         findViewById<View>(R.id.home).setOnClickListener { link?.home() }
         findViewById<View>(R.id.play).setOnClickListener { link?.key("MediaPlayPause") }
         findViewById<View>(R.id.type).setOnClickListener { showTyping(typeField.visibility != View.VISIBLE) }
@@ -259,10 +246,10 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
         if (on) motion.start() else motion.stop()
         motion.paused = false
         pointer.isSelected = on
-        pointer.text = getString(if (on) R.string.pointer_on else R.string.pointer)
-        pointer.setTextColor(getColor(if (on) R.color.ink else R.color.grey))
-        recentre.visibility = if (on) View.VISIBLE else View.INVISIBLE
-        dpad.pointerOn = on
+        val colour = getColor(if (on) R.color.ink else R.color.key_text)
+        pointer.setTextColor(colour)
+        pointer.compoundDrawables[1]?.mutate()?.setTint(colour)
+        pad.pointerOn = on
     }
 
     private fun clearTyped() {

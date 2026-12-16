@@ -236,62 +236,13 @@
             android:textSize="17sp"
             android:visibility="gone" />
 
-        <LinearLayout
+        <au.com.fullstackproducts.tvbox.PadView
+            android:id="@+id/pad"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_marginTop="12dp"
             android:layout_weight="1"
-            android:orientation="horizontal">
-
-            <au.com.fullstackproducts.tvbox.DpadView
-                android:id="@+id/dpad"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1" />
-
-            <au.com.fullstackproducts.tvbox.ScrollStrip
-                android:id="@+id/strip"
-                android:layout_width="64dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="12dp"
-                android:contentDescription="@string/scroll" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_marginTop="12dp"
-            android:orientation="horizontal">
-
-            <TextView
-                android:id="@+id/pointer"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@drawable/toggle"
-                android:clickable="true"
-                android:focusable="true"
-                android:fontFamily="sans-serif-medium"
-                android:gravity="center"
-                android:text="@string/pointer"
-                android:textColor="@color/grey"
-                android:textSize="16sp" />
-
-            <TextView
-                android:id="@+id/recentre"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="12dp"
-                android:layout_weight="1"
-                android:background="@drawable/key"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center"
-                android:text="@string/recentre"
-                android:textColor="#C9CFDC"
-                android:textSize="14sp"
-                android:visibility="invisible" />
-        </LinearLayout>
+            android:contentDescription="@string/pad" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -300,10 +251,11 @@
             android:orientation="horizontal">
 
             <TextView
-                android:id="@+id/back"
+                android:id="@+id/pointer"
                 style="@style/Key"
-                android:drawableTop="@drawable/ic_back"
-                android:text="@string/back" />
+                android:background="@drawable/toggle"
+                android:drawableTop="@drawable/ic_pointer"
+                android:text="@string/pointer" />
 
             <TextView
                 android:id="@+id/home"

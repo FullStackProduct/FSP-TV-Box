@@ -60,10 +60,13 @@ cd app
 
 Start the app and scan the code on the TV. After that it reconnects by itself.
 
-- The ring sends the arrow keys, and OK in the middle selects.
-- Drag along the strip on the right to scroll.
-- **Pointer** turns the phone into a pointer. While it is on, OK clicks where the
-  pointer is. Hold **Hold to re-centre** to move your hand without moving the pointer.
+The remote is one big pad, made to be used without looking down:
+
+- Tap near an edge to move that way. Tap the middle for OK.
+- Swipe to scroll.
+- Hold a finger still for back.
+- **Pointer** turns the phone into a pointer you aim by moving it. While it is
+  on, OK clicks where the pointer is.
 - **Type** brings up the keyboard. It also comes up by itself when a text field
   is selected on the TV.
 
