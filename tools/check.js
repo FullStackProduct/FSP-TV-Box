@@ -38,7 +38,9 @@ ws.addEventListener('open', async () => {
   await sleep(600);
 
   // the middle of the last tile: the row has a 5% margin each side and 1.2% gaps, a little below the middle
-  const count = (await (await fetch('http://127.0.0.1:' + PORT + '/api/apps')).json()).length;
+  // apps with the same name share a tile
+  const names = (await (await fetch('http://127.0.0.1:' + PORT + '/api/apps')).json()).map((a) => a.name);
+  const count = names.filter((n, i) => n !== names[i - 1]).length;
   const across = Math.min(Math.max(count, 4), 6);
   const tile = (90 - 1.2 * (across - 1)) / across;
   const last = (5 + (count - 1) * (tile + 1.2) + tile / 2) / 100;

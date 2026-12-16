@@ -5,21 +5,45 @@ const tiles = document.getElementById('tiles');
 
 async function load() {
   const apps = await (await fetch('/api/apps')).json();
-  document.body.style.setProperty('--across', Math.min(Math.max(apps.length, 4), 6));
-  document.getElementById('count').textContent = 'Apps / ' + String(apps.length).padStart(2, '0');
+  // apps next to each other with the same name share one tile, split into a choice for each
+  const groups = [];
+  for (const app of apps) {
+    const last = groups[groups.length - 1];
+    if (last && last[0].name === app.name) last.push(app); else groups.push([app]);
+  }
+  document.body.style.setProperty('--across', Math.min(Math.max(groups.length, 4), 6));
+  document.getElementById('count').textContent = 'Apps / ' + String(groups.length).padStart(2, '0');
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
-  tiles.replaceChildren(...apps.map((app, i) => {
-    const b = el('button', 'tile');
-    b.style.setProperty('--c', app.colour);
+  const open = (app) => fetch('/api/open?app=' + encodeURIComponent(app.id));
+  tiles.replaceChildren(...groups.map((group, i) => {
+    const app = group[0];
+    const split = group.length > 1;
+    const tile = el(split ? 'div' : 'button', split ? 'tile split' : 'tile');
+    tile.style.setProperty('--c', app.colour);
     const top = el('div', 'top');
     const icon = el('img', 'icon'); icon.src = 'icons/' + app.icon; icon.alt = '';
     top.append(app.icon ? icon : el('span'), el('span', 'label', String(i + 1).padStart(2, '0')));
-    b.append(top, el('b', '', app.name), el('span', 'note', app.note || ''), el('span', 'how label', app.input === 'arrows' ? 'Arrows' : 'Pointer'));
-    b.addEventListener('click', () => fetch('/api/open?app=' + encodeURIComponent(app.id)));
-    b.addEventListener('mouseenter', () => b.focus());   // one selection, whether it came from the pointer or the arrows
-    return b;
+    tile.append(top, el('b', '', app.name));
+    if (!split) {
+      tile.append(el('span', 'note', app.note || ''));
+      tile.addEventListener('click', () => open(app));
+      tile.addEventListener('mouseenter', () => tile.focus());   // one selection, whether it came from the pointer or the arrows
+      return tile;
+    }
+    const halves = el('div', 'halves');
+    halves.append(...group.map((one) => {
+      const half = el('button', 'half', one.note || one.name);
+      half.addEventListener('click', (e) => { e.stopPropagation(); open(one); });
+      half.addEventListener('mouseenter', () => half.focus());
+      return half;
+    }));
+    tile.append(halves);
+    tile.addEventListener('mouseenter', () => { if (!tile.contains(document.activeElement)) halves.firstChild.focus(); });
+    tile.addEventListener('click', () => open(app));
+    return tile;
   }));
-  if (tiles.firstChild) tiles.firstChild.focus();
+  const first = tiles.querySelector('button');
+  if (first) first.focus();
 }
 
 // the guide: opened with the ? in the corner, closed by pressing anything
@@ -30,25 +54,34 @@ help.addEventListener('mouseenter', () => help.focus());
 help.addEventListener('click', (e) => { e.stopPropagation(); showGuide(true); });
 guide.addEventListener('click', () => showGuide(false));
 
-// arrow keys move between tiles, Enter opens. Down from the tiles goes to the ? in the corner.
+// arrow keys move to the nearest tile that way, Enter opens. Down from the tiles goes to the ? in the corner.
 let lastTile = null;
 document.addEventListener('keydown', (e) => {
   if (saverOn()) return;
   if (!guide.hidden) { e.preventDefault(); showGuide(false); return; }
-  const all = [...tiles.children];
-  const i = all.indexOf(document.activeElement);
+  const all = [...tiles.querySelectorAll('button')];
   if (document.activeElement === help) {
     if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); (lastTile || all[all.length - 1]).focus(); }
     return;
   }
-  const across = { tiles: +getComputedStyle(document.body).getPropertyValue('--across') || 4, compact: 6, list: 1 }[document.body.dataset.layout] || 4;
-  const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: across, ArrowUp: -across }[e.key];
-  if (!step) return;
+  const way = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.key];
+  if (!way) return;
   e.preventDefault();
-  const to = (i < 0 ? 0 : i) + step;
-  if (to >= all.length && e.key === 'ArrowDown') { lastTile = all[i]; help.focus(); return; }
-  const next = all[Math.max(0, Math.min(all.length - 1, to))];
+  const from = all.includes(document.activeElement) ? document.activeElement : null;
+  if (!from) { if (all[0]) all[0].focus(); return; }
+  const middle = (b) => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  const [x, y] = middle(from);
+  let next = null, nearest = Infinity;
+  for (const b of all) {
+    if (b === from) continue;
+    const [bx, by] = middle(b);
+    const along = (bx - x) * way[0] + (by - y) * way[1];
+    const aside = Math.abs((bx - x) * way[1]) + Math.abs((by - y) * way[0]);
+    if (along < 4 || aside > along * 2) continue;   // not that way
+    if (along + aside * 2 < nearest) { nearest = along + aside * 2; next = b; }
+  }
   if (next) next.focus();
+  else if (e.key === 'ArrowDown') { lastTile = from; help.focus(); }
 });
 
 function clock() {

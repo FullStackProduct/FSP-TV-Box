@@ -153,7 +153,9 @@ Apps are web pages, listed in `box/apps.json`:
 { "id": "search", "name": "Web", "note": "Search and browse", "url": "https://search.brave.com/", "input": "pointer", "colour": "#2F80FF", "icon": "brave.svg" }
 ```
 
-`input` says how the app is best steered, `pointer` or `arrows`. `icon` is a
+`input` says how the app is best steered, `pointer` or `arrows`. Apps next to
+each other with the same `name` share one tile on the home screen, with a
+button for each (the two YouTube entries do this; `note` is the button's text). `icon` is a
 file in `box/home/icons/`. A `userAgent`
 can be added for sites that have a TV layout. With `"video": "full"` a film
 that starts playing is made to cover the whole screen, so the site's menus are
