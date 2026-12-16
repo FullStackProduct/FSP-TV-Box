@@ -20,6 +20,8 @@ const qrcode = require('qrcode-generator');
 const { Weather } = require('./weather');
 const { Tv } = require('./tv');
 const { Media } = require('./media');
+const { Vpn } = require('./vpn');
+const { System } = require('./system');
 const { Browser, defaultProfile } = require('./browser');
 
 const args = process.argv.slice(2);
@@ -32,10 +34,13 @@ const DEBUG_PORT = +opt('debug-port', 9340);
 const ROOT = path.join(__dirname, '..');
 const LOCAL = path.join(ROOT, '.local');
 const HOME = 'http://127.0.0.1:' + PORT + '/home/';
-const NAME = process.env.TVBOX_NAME || 'TV box';
+let NAME = process.env.TVBOX_NAME || 'TV box';   // can be changed in the setup menu
 const REF_WIDTH = 1920;   // the phone sends pointer movement as if the screen were this wide
 
 const APPS = JSON.parse(fs.readFileSync(path.join(__dirname, 'apps.json'), 'utf8'));
+// the setup menu is an app too, but it is opened from the gear on the home screen and has no tile
+APPS.push({ id: 'setup', name: 'Setup', url: '/apps/setup/', input: 'arrows', hidden: true });
+const tiles = () => APPS.filter((a) => !a.hidden).map(({ id, name, note, colour, input, icon }) => ({ id, name, note, colour, input, icon }));
 const INJECT = fs.readFileSync(path.join(__dirname, 'inject.js'), 'utf8');
 
 // A link sent from the phone is treated as an app of its own, steered with the pointer.
@@ -219,6 +224,8 @@ const tokenFile = path.join(LOCAL, 'tokens.json');
 const weather = new Weather(LOCAL);
 const tv = new Tv();
 const media = new Media({ extra: opt('media', process.env.TVBOX_MEDIA || ''), fallback: path.join(LOCAL, 'media') });
+const vpn = new Vpn(LOCAL);
+const system = new System({ root: ROOT, real: process.platform === 'linux' && flag('kiosk') });
 
 // How the home screen looks. Changed from the phone, kept between restarts.
 const settingsFile = path.join(LOCAL, 'settings.json');
@@ -232,18 +239,58 @@ const settings = { layout: 'tiles', background: 'grid', branding: true, clock: t
 try {
   const saved = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
   for (const key of Object.keys(CHOICES)) if (CHOICES[key].includes(saved[key])) settings[key] = saved[key];
+  if (typeof saved.name === 'string' && saved.name.trim()) NAME = saved.name.trim().slice(0, 24);
 } catch (e) { /* the defaults */ }
+const saveSettings = () => { fs.mkdirSync(LOCAL, { recursive: true }); fs.writeFileSync(settingsFile, JSON.stringify({ ...settings, name: NAME })); };
 
 function setSetting(key, value) {
   if (!Object.hasOwn(CHOICES, key) || !CHOICES[key].includes(value)) return;
   settings[key] = value;
-  fs.mkdirSync(LOCAL, { recursive: true });
-  fs.writeFileSync(settingsFile, JSON.stringify(settings));
+  saveSettings();
   const msg = JSON.stringify({ t: 'settings', settings });
   for (const c of clients) if (c.ok && c.ws.readyState === 1) c.ws.send(msg);
 }
 let tokens = [];
 try { tokens = JSON.parse(fs.readFileSync(tokenFile, 'utf8')); } catch (e) { /* none yet */ }
+
+// ---------------------------------------------------------------- the setup menu
+
+// everything the setup menu shows, in one go
+function setupInfo() {
+  return {
+    name: NAME, settings, choices: CHOICES,
+    system: system.info(media.roots().map((r) => r.dir)),
+    network: { addresses: addresses(), lan: lanOn, port: LAN_PORT },
+    vpn: vpn.status(),
+    phones: { paired: tokens.length, here: [...clients].filter((c) => c.ok && c.remote).length, code: pairCode, lan: lanOn },
+    tv: { real: tv.real, power: tv.power, address: tv.address },
+  };
+}
+
+// what the setup menu can change
+async function setupDo(m) {
+  switch (m.what) {
+    case 'set': setSetting(m.key, m.value); break;
+    case 'name':
+      if (typeof m.name === 'string' && m.name.trim()) { NAME = m.name.trim().slice(0, 24); saveSettings(); }
+      break;
+    case 'forget':
+      // every phone has to pair again; the ones connected now are dropped
+      tokens = [];
+      fs.mkdirSync(LOCAL, { recursive: true });
+      fs.writeFileSync(tokenFile, '[]');
+      for (const c of [...clients]) if (c.remote) c.ws.close();
+      break;
+    case 'tv': await tv.set(m.power).then(announce, () => {}); break;
+    case 'power': return { ...setupInfo(), done: await system.power(m.how) };
+    case 'vpn-provider': await vpn.choose(m.provider); break;
+    case 'vpn-sign-in': await vpn.signIn(String(m.token || '').trim()); break;
+    case 'vpn-sign-out': await vpn.signOut(); break;
+    case 'vpn-place': await vpn.place(m.place); break;
+    case 'vpn': await vpn.set(!!m.on); break;
+  }
+  return setupInfo();
+}
 
 const isLocal = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
 const publicState = () => ({ t: 'state', tv: tv.power, app: state.app, url: state.url, title: state.title, typing: state.typing, screen: state.screen });
@@ -277,7 +324,7 @@ const toGame = (player, what) => browser.fire('Runtime.evaluate', { expression: 
 function welcome(c, token) {
   c.ok = true;
   seat(c);
-  c.ws.send(JSON.stringify({ t: 'welcome', name: NAME, token, settings, player: c.player, apps: APPS.map(({ id, name, note, colour, input, icon }) => ({ id, name, note, colour, input, icon })) }));
+  c.ws.send(JSON.stringify({ t: 'welcome', name: NAME, token, settings, player: c.player, apps: tiles() }));
   c.ws.send(JSON.stringify(publicState()));
 }
 
@@ -346,8 +393,21 @@ function handle(req, res) {
   if (url.pathname.startsWith('/api/')) {
     // the home screen asks these; nothing outside the box may
     if (!isLocal(req)) return json(403, { error: 'only from the box itself' });
-    if (url.pathname === '/api/apps') return json(200, APPS.map(({ id, name, note, colour, input, icon }) => ({ id, name, note, colour, input, icon })));
-    if (url.pathname === '/api/info') return json(200, { name: NAME, settings, tv: { power: tv.power, real: tv.real }, code: pairCode, lan: lanOn, port: LAN_PORT, addresses: addresses(), remotes: [...clients].filter((c) => c.ok).length, players: [...clients].filter((c) => c.player).map((c) => c.player).sort() });
+    if (url.pathname === '/api/apps') return json(200, tiles());
+    if (url.pathname === '/api/info') return json(200, { name: NAME, settings, tv: { power: tv.power, real: tv.real }, vpn: { on: vpn.now.on, place: vpn.now.place }, code: pairCode, lan: lanOn, port: LAN_PORT, addresses: addresses(), remotes: [...clients].filter((c) => c.ok).length, players: [...clients].filter((c) => c.player).map((c) => c.player).sort() });
+    if (url.pathname === '/api/setup') return json(200, setupInfo());
+    if (url.pathname === '/api/setup/do') {
+      // only the setup page itself may change things, not a website open in the same browser
+      if (req.method !== 'POST' || req.headers['sec-fetch-site'] !== 'same-origin') return json(403, { error: 'only from the setup menu' });
+      let body = '';
+      req.on('data', (d) => { body += d; if (body.length > 4096) req.destroy(); });
+      req.on('end', () => {
+        let m;
+        try { m = JSON.parse(body); } catch (e) { return json(400, { error: 'not understood' }); }
+        setupDo(m || {}).then((info) => json(200, info), (e) => json(500, { error: e.message }));
+      });
+      return;
+    }
     if (url.pathname === '/api/weather') return weather.get().then((w) => json(200, w), () => json(200, {}));
     if (url.pathname === '/api/home') return screenApi.home().then(() => json(200, { ok: true }), () => json(500, { ok: false }));
     if (url.pathname === '/api/media/list') { const l = media.list(url.searchParams.get('path')); return json(l ? 200 : 404, l || { error: 'not found' }); }
@@ -378,7 +438,7 @@ const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
 function upgrade(req, socket, head) {
   if (new URL(req.url, 'http://x').pathname !== '/ws') return socket.destroy();
   wss.handleUpgrade(req, socket, head, (ws) => {
-    const c = { ws, ok: isLocal(req) };
+    const c = { ws, ok: isLocal(req), remote: !isLocal(req) };
     clients.add(c);
     // one bad message must not stop the box
     ws.on('message', (raw) => { try { onMessage(c, raw); } catch (e) { console.error('Message dropped: ' + e.message); } });

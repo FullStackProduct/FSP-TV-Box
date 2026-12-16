@@ -145,6 +145,13 @@ footer { display: flex; justify-content: space-between; align-items: center; }
 .help.on { border-color: var(--elec); box-shadow: var(--lift), 0 0 1.2vw color-mix(in srgb, var(--elec) 35%, transparent); }
 .help:hover, .help:focus { border-color: var(--spark); color: var(--spark); transform: scale(1.12); }
 
+.corner { display: flex; align-items: center; gap: 1vw; }
+.help svg { width: 1.7vw; height: 1.7vw; display: block; margin: auto; fill: currentColor; }   /* the gear from the mark */
+/* shown while the VPN is on */
+.vpn { display: flex; align-items: center; gap: 0.5vw; margin-right: 0.6vw; color: var(--elec); }
+.vpn[hidden] { display: none; }
+.vpn svg { width: 1.3vw; height: 1.3vw; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
 .guide {
   position: fixed; inset: 0; z-index: 5;
   background: var(--backdrop);

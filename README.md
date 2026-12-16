@@ -145,6 +145,44 @@ for the phone's rough location and passes it to the box, which keeps it to two
 decimals (about a kilometre) and asks [Open-Meteo](https://open-meteo.com) for
 the forecast. Say no to the question and there is simply no weather.
 
+## Setup menu
+
+The gear in the corner of the home screen opens the setup menu. Up and down
+move, OK changes a row, Back comes out again.
+
+| Part | What is in it |
+| --- | --- |
+| Box | Name, board, system, temperature, memory, restart and shut down |
+| Storage | How full the box and each plugged-in drive is |
+| Network | Address, whether phones can connect, VPN state |
+| VPN | Service, country or file, on and off |
+| Phones | How many are paired, the pairing code, forget every phone |
+| Screen | Layout, background, screensaver, branding, clock, weather, TV power |
+| About | Version and licence |
+
+Restart, shut down and forget ask for a second OK. On a PC running the
+simulation, restart and shut down only pretend.
+
+### VPN
+
+Two ways are supported, and the menu offers whichever is installed on the box:
+
+- **NordVPN**, through its own Linux program. Install it the way NordVPN
+  describes, make an access token in your Nord account, and enter it once in the
+  menu from the phone's keyboard. The box passes the token to NordVPN's program
+  and does not store it.
+- **WireGuard**, with a `.conf` file from any provider. Put the file in
+  `.local/vpn/` (a short name, like `home.conf`) and let the box's user run
+  `wg-quick` with `sudo` without a password.
+
+The home network is left open so the phone keeps working, and a small shield on
+the home screen shows when the VPN is on. If it was on, it comes back on after
+a restart. Where neither is installed the menu only pretends, so it can be
+tried on a PC. This part has not been run on a real box yet.
+
+A VPN is for privacy. Streaming services may block it, and using one to get
+round where a service is offered can be against that service's terms.
+
 ## Adding an app
 
 Apps are web pages, listed in `box/apps.json`:

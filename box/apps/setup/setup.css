@@ -1,0 +1,111 @@
+/* The setup menu: the parts down the left, what is in the chosen part on the right.
+   Sizes are in vw so it looks the same on any 16:9 screen. */
+
+@font-face { font-family: Archivo; font-weight: 800; src: url(/home/fonts/archivo-latin-800-normal.woff2) format("woff2"); }
+@font-face { font-family: Archivo; font-weight: 900; src: url(/home/fonts/archivo-latin-900-normal.woff2) format("woff2"); }
+@font-face { font-family: Inter; font-weight: 400; src: url(/home/fonts/inter-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: Inter; font-weight: 600; src: url(/home/fonts/inter-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "DM Mono"; font-weight: 500; src: url(/home/fonts/dm-mono-latin-500-normal.woff2) format("woff2"); }
+
+:root {
+  --ink: #0E1220; --ink-2: #1B2236; --line: #2A3350; --paper: #F5F1E8; --grey: #8A93A6;
+  --mech: #FF5A1F; --elec: #14C8A0; --code: #2F80FF; --spark: #FFC533;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background:
+    radial-gradient(var(--ink-2) 0.08vw, transparent 0.09vw) 0 0 / 1.6vw 1.6vw,
+    radial-gradient(120vw 70vw at 18% -10%, #1A2340 0%, transparent 60%),
+    var(--ink);
+  color: var(--paper);
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  display: flex; flex-direction: column;
+  padding: 3.4vw 5vw 0;
+  overflow: hidden; cursor: none; user-select: none;
+}
+.label { font-family: "DM Mono", Consolas, monospace; font-weight: 500; font-size: 0.82vw; letter-spacing: 0.16em; text-transform: uppercase; color: var(--grey); }
+header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 1.8vw; }
+h1 { font-family: Archivo, sans-serif; font-weight: 900; font-size: 3vw; letter-spacing: -0.02em; margin: 0.5vw 0 0; line-height: 1.05; }
+
+.columns { flex: 1; min-height: 0; display: grid; grid-template-columns: 19vw minmax(0, 1fr); gap: 2.4vw; }
+
+/* the parts */
+nav { display: flex; flex-direction: column; gap: 0.5vw; padding: 0.4vw; margin: -0.4vw; }
+.part {
+  height: 4vw; padding: 0 1.3vw;
+  display: flex; align-items: center; gap: 1vw;
+  border: 0.1vw solid transparent; border-radius: 0.5vw; background: none;
+  color: var(--grey); font: 600 1.25vw Inter, sans-serif; text-align: left;
+  cursor: none; outline: none;
+  transition: background-color 0.12s, color 0.12s, border-color 0.12s;
+}
+.part svg { width: 1.6vw; height: 1.6vw; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.part.open { color: var(--paper); background: linear-gradient(180deg, #232C46 0%, #171D30 100%); border-color: var(--line); box-shadow: 0 0.4vw 0.8vw rgba(0, 0, 0, 0.3); }
+.part:focus { color: var(--paper); border-color: var(--mech); box-shadow: 0 0 0 0.14vw var(--mech), 0 0.8vw 1.4vw rgba(0, 0, 0, 0.4); }
+
+/* what is in a part */
+main { overflow: hidden; padding: 0.4vw 0.6vw 3vw 0.4vw; margin: -0.4vw; scroll-behavior: smooth; }
+.row {
+  width: 100%; min-height: 4vw; margin-bottom: 0.5vw; padding: 0.7vw 1.5vw;
+  display: flex; align-items: center; gap: 1.5vw;
+  border: 0.1vw solid var(--line); border-radius: 0.5vw;
+  background: linear-gradient(180deg, #1D2439 0%, #151A2B 100%);
+  color: inherit; font: inherit; text-align: left;
+}
+.row .name { font-weight: 600; font-size: 1.15vw; flex: none; width: 15vw; }
+.row .value { font-size: 1.15vw; color: var(--grey); margin-left: auto; text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.row {
+  cursor: none; outline: none;
+  background: linear-gradient(180deg, #232C46 0%, #171D30 100%);
+  box-shadow: 0 0.1vw 0 rgba(255, 255, 255, 0.06) inset, 0 0.4vw 0.8vw rgba(0, 0, 0, 0.3);
+  transition: transform 0.12s ease-out, border-color 0.12s;
+}
+button.row .value { color: var(--paper); }
+button.row .value::after { content: "›"; margin-left: 0.8vw; color: var(--grey); }
+button.row.switch .value::after, button.row.act .value::after { content: none; }
+button.row:focus, .row.typing { transform: translateX(0.4vw); border-color: var(--mech); box-shadow: 0 0 0 0.14vw var(--mech), 0 0.9vw 1.6vw rgba(0, 0, 0, 0.45); }
+.row.act .name { width: auto; }
+.row.danger:focus { border-color: var(--spark); box-shadow: 0 0 0 0.14vw var(--spark), 0 0.9vw 1.6vw rgba(0, 0, 0, 0.45); }
+.row.sure .value { color: var(--spark); }
+
+/* on and off */
+.knob { width: 3.2vw; height: 1.7vw; border-radius: 1vw; background: var(--line); position: relative; margin-left: auto; flex: none; transition: background-color 0.15s; }
+.knob::after { content: ""; position: absolute; top: 0.2vw; left: 0.2vw; width: 1.3vw; height: 1.3vw; border-radius: 50%; background: var(--paper); box-shadow: 0 0.15vw 0.3vw rgba(0, 0, 0, 0.4); transition: transform 0.15s; }
+.knob.on { background: var(--elec); }
+.knob.on::after { transform: translateX(1.5vw); }
+
+/* how full something is */
+.meter { flex: 1; height: 0.7vw; border-radius: 0.4vw; background: var(--line); overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: inherit; background: var(--elec); }
+.meter.high i { background: var(--spark); }
+.meter.full i { background: var(--mech); }
+.row.bar .value { margin-left: 0; width: 17vw; flex: none; }
+
+.row input {
+  margin-left: auto; width: 26vw; height: 2.6vw; padding: 0 0.9vw;
+  border: 0.1vw solid var(--line); border-radius: 0.4vw; background: var(--ink);
+  color: var(--paper); font: 500 1.05vw "DM Mono", monospace; outline: none;
+}
+.row input:focus { border-color: var(--mech); }
+
+.words { font-size: 1.05vw; line-height: 1.5; color: var(--grey); margin: 0.9vw 0.3vw 1.1vw; max-width: 52vw; }
+.words.warn { color: var(--spark); }
+.pair { display: flex; align-items: center; gap: 2vw; margin: 0.4vw 0 1vw; }
+.pair img { width: 11vw; height: 11vw; border-radius: 0.6vw; background: var(--paper); padding: 0.6vw; }
+.pair b { font-family: Archivo, sans-serif; font-weight: 900; font-size: 3.4vw; letter-spacing: 0.08em; display: block; margin-top: 0.3vw; }
+
+/* the longer list */
+.picker { position: fixed; inset: 0; background: rgba(8, 10, 18, 0.72); display: flex; align-items: center; justify-content: center; }
+.picker[hidden] { display: none; }
+.sheet { width: 34vw; max-height: 44vw; display: flex; flex-direction: column; padding: 1.6vw; border: 0.1vw solid var(--line); border-radius: 0.8vw; background: linear-gradient(180deg, #232C46 0%, #151A2B 100%); box-shadow: 0 2vw 4vw rgba(0, 0, 0, 0.6); }
+.sheet .label { margin-bottom: 1vw; }
+.options { overflow: hidden; padding: 0.3vw; margin: -0.3vw; scroll-behavior: smooth; }
+.option {
+  width: 100%; height: 3.3vw; padding: 0 1.2vw; margin-bottom: 0.35vw;
+  display: flex; align-items: center; justify-content: space-between;
+  border: 0.1vw solid transparent; border-radius: 0.4vw; background: none;
+  color: var(--paper); font: 600 1.15vw Inter, sans-serif; text-align: left; cursor: none; outline: none;
+}
+.option.now::after { content: "●"; color: var(--elec); font-size: 0.8vw; }
+.option:focus { background: var(--mech); color: var(--ink); }

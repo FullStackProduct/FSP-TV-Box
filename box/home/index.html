@@ -28,7 +28,11 @@
 
 <footer>
   <div class="weather" id="weather" hidden></div>
-  <button class="help" id="help" aria-label="How to use the phone">?</button>
+  <div class="corner">
+    <div class="vpn label" id="vpn" hidden><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span id="vpn-place">VPN</span></div>
+    <button class="help" id="setup" aria-label="Setup"><svg viewBox="302 98 80 80"><path fill-rule="evenodd" d="M368.63 142.43L377.69 147.76L374.14 156.33L363.97 153.7A27 27 0 0 1 357.7 159.97L360.33 170.14L351.76 173.69L346.43 164.63A27 27 0 0 1 337.57 164.63L332.24 173.69L323.67 170.14L326.3 159.97A27 27 0 0 1 320.03 153.7L309.86 156.33L306.31 147.76L315.37 142.43A27 27 0 0 1 315.37 133.57L306.31 128.24L309.86 119.67L320.03 122.3A27 27 0 0 1 326.3 116.03L323.67 105.86L332.24 102.31L337.57 111.37A27 27 0 0 1 346.43 111.37L351.76 102.31L360.33 105.86L357.7 116.03A27 27 0 0 1 363.97 122.3L374.14 119.67L377.69 128.24L368.63 133.57A27 27 0 0 1 368.63 142.43ZM353 138a11 11 0 1 0-22 0a11 11 0 1 0 22 0Z"/></svg></button>
+    <button class="help" id="help" aria-label="How to use the phone">?</button>
+  </div>
 </footer>
 
 <!-- shown until a phone is paired -->

@@ -50,6 +50,11 @@ const help = document.getElementById('help');
 const guide = document.getElementById('guide');
 const showGuide = (on) => { guide.hidden = !on; if (!on) help.focus(); };
 help.addEventListener('mouseenter', () => help.focus());
+
+// the gear beside it opens the setup menu
+const setup = document.getElementById('setup');
+setup.addEventListener('mouseenter', () => setup.focus());
+setup.addEventListener('click', (e) => { e.stopPropagation(); fetch('/api/open?app=setup'); });
 help.addEventListener('click', (e) => { e.stopPropagation(); showGuide(true); });
 guide.addEventListener('click', () => showGuide(false));
 
@@ -59,8 +64,11 @@ document.addEventListener('keydown', (e) => {
   if (saverOn()) return;
   if (!guide.hidden) { e.preventDefault(); showGuide(false); return; }
   const all = [...tiles.querySelectorAll('button')];
-  if (document.activeElement === help) {
-    if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); (lastTile || all[all.length - 1]).focus(); }
+  if (document.activeElement === help || document.activeElement === setup) {
+    const onHelp = document.activeElement === help;
+    if (e.key === 'ArrowUp' || (e.key === 'ArrowLeft' && !onHelp)) { e.preventDefault(); (lastTile || all[all.length - 1]).focus(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); setup.focus(); }
+    else if (e.key === 'ArrowRight' && !onHelp) { e.preventDefault(); help.focus(); }
     return;
   }
   const way = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.key];
@@ -283,6 +291,8 @@ async function info() {
       if (!waiting && tiles.firstChild) tiles.firstChild.focus();
     }
     help.classList.toggle('on', i.remotes > 0);
+    document.getElementById('vpn').hidden = !(i.vpn && i.vpn.on);
+    document.getElementById('vpn-place').textContent = i.vpn && i.vpn.place ? 'VPN · ' + i.vpn.place : 'VPN';
     if (i.remotes !== lastRemotes) { lastRemotes = i.remotes; setTimeout(weather, 2500); }   // a phone may have brought a new place
   } catch (e) { /* service is restarting */ }
 }
