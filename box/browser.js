@@ -45,6 +45,7 @@ class Browser {
       '--disable-infobars',
       '--autoplay-policy=no-user-gesture-required',
       '--overscroll-history-navigation=0',
+      '--password-store=basic',   // or Linux asks for a keyring password over the home screen
     ];
     if (kiosk) args.push('--kiosk', 'about:blank');
     else {
