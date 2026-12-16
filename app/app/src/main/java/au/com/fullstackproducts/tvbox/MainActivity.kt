@@ -1,8 +1,15 @@
 package au.com.fullstackproducts.tvbox
 
+import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.Geocoder
+import android.location.Location
+import android.location.LocationManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -15,11 +22,13 @@ import android.widget.PopupMenu
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
+import kotlin.concurrent.thread
 
 class MainActivity : ComponentActivity(), BoxLink.Listener {
 
@@ -47,6 +56,8 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
     private var boxTyping = false
     private var typed = ""          // what the phone has sent to the field on the TV so far
     private var settingText = false
+
+    private val askPlace = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) sharePlace() }
 
     private val scanner = registerForActivityResult(ScanContract()) { result ->
         val text = result.contents ?: return@registerForActivityResult
@@ -328,6 +339,41 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
         }
     }
 
+    // ---- where the phone is, for the weather on the TV ----
+
+    /** Tells the box roughly where the phone is. Asks for permission the first time, and takes no for an answer. */
+    @SuppressLint("MissingPermission")
+    private fun sharePlace() {
+        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            if (!settings.getBoolean("askedPlace", false)) {
+                settings.edit().putBoolean("askedPlace", true).apply()
+                askPlace.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+            }
+            return
+        }
+        val places = getSystemService(LocationManager::class.java) ?: return
+        val last = places.getProviders(true).mapNotNull { places.getLastKnownLocation(it) }.maxByOrNull { it.time }
+        if (last != null) sendPlace(last)
+        // nothing remembered, or it is more than an hour old: ask for a fresh one
+        val old = last == null || System.currentTimeMillis() - last.time > 60 * 60 * 1000
+        if (old && Build.VERSION.SDK_INT >= 30 && places.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+            places.getCurrentLocation(LocationManager.NETWORK_PROVIDER, null, mainExecutor) { if (it != null) sendPlace(it) }
+        }
+    }
+
+    private fun sendPlace(at: Location) {
+        // two decimals is about a kilometre, which is plenty for the weather
+        val lat = Math.round(at.latitude * 100) / 100.0
+        val lon = Math.round(at.longitude * 100) / 100.0
+        thread {
+            val name = try {
+                @Suppress("DEPRECATION")
+                Geocoder(this).getFromLocation(lat, lon, 1)?.firstOrNull()?.let { it.locality ?: it.subAdminArea ?: it.adminArea }
+            } catch (e: Exception) { null }
+            runOnUiThread { link?.place(lat, lon, name.orEmpty()) }
+        }
+    }
+
     // ---- news from the box ----
 
     override fun onPaired(box: Box) {
@@ -344,7 +390,7 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
         note(getString(R.string.denied))
     }
 
-    override fun onUp() { up = true; showStatus() }
+    override fun onUp() { up = true; showStatus(); sharePlace() }
 
     override fun onDown() { up = false; lag = -1; showStatus() }
 

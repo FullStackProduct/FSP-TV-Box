@@ -71,6 +71,13 @@ The remote is one big pad, made to be used without looking down:
 - **Type** brings up the keyboard. It also comes up by itself when a text field
   is selected on the TV.
 
+## Weather
+
+The home screen shows the weather in the bottom left corner. The app asks once
+for the phone's rough location and passes it to the box, which keeps it to two
+decimals (about a kilometre) and asks [Open-Meteo](https://open-meteo.com) for
+the forecast. Say no to the question and there is simply no weather.
+
 ## Adding an app
 
 Apps are web pages, listed in `box/apps.json`:

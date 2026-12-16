@@ -91,10 +91,33 @@ main { flex: 1; display: flex; flex-direction: column; justify-content: center; 
 .tile:active { transform: translateY(-0.2vw); }
 
 footer { display: flex; justify-content: space-between; align-items: center; }
-.remote[hidden] { display: none; }
-.remote { display: flex; align-items: center; gap: 0.7vw; }
-.remote .dot { width: 0.6vw; height: 0.6vw; border-radius: 50%; background: var(--line); }
-.remote .dot.on { background: var(--elec); }
+
+/* the weather, bottom left */
+.weather { display: flex; align-items: stretch; gap: 1.8vw; }
+.weather[hidden] { display: none; }
+.weather svg { display: block; fill: none; stroke: var(--grey); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.weather svg .sun { stroke: var(--spark); } .weather svg .sun.f { fill: var(--spark); }
+.weather svg .wet { stroke: var(--code); }
+.weather svg .cloud { stroke: var(--paper); fill: #141A2C; }
+.weather svg .moon { stroke: var(--paper); }
+.weather svg .bolt { stroke: var(--spark); fill: var(--spark); }
+.w-now { display: flex; align-items: center; gap: 1.1vw; }
+.w-now svg { width: 5vw; height: 5vw; filter: drop-shadow(0 0.3vw 0.5vw rgba(0, 0, 0, 0.45)); }
+.w-temp { font-family: Archivo, sans-serif; font-weight: 900; font-size: 3.4vw; line-height: 1; letter-spacing: -0.03em; }
+.w-temp sup { font-size: 1.4vw; font-weight: 800; color: var(--grey); vertical-align: top; position: relative; top: 0.3vw; margin-left: 0.1vw; }
+.w-what { font-size: 1.05vw; font-weight: 600; margin-top: 0.5vw; white-space: nowrap; }
+.w-now .label { margin-top: 0.4vw; white-space: nowrap; }
+.w-facts, .w-days { border-left: 0.1vw solid var(--line); padding-left: 1.8vw; }
+.w-facts { display: grid; grid-template-columns: repeat(3, auto); column-gap: 1.8vw; row-gap: 0.7vw; align-content: center; }
+.w-fact { display: flex; align-items: center; gap: 0.6vw; white-space: nowrap; }
+.w-fact svg { width: 1.5vw; height: 1.5vw; flex: none; }
+.w-fact b { font-family: "DM Mono", Consolas, monospace; font-weight: 500; font-size: 1.02vw; display: block; }
+.w-fact .label { font-size: 0.62vw; display: block; margin-top: 0.1vw; }
+.w-days { display: flex; gap: 1.6vw; align-items: center; }
+.w-day { display: flex; flex-direction: column; align-items: center; gap: 0.35vw; }
+.w-day svg { width: 2.3vw; height: 2.3vw; }
+.w-day b { font-family: "DM Mono", Consolas, monospace; font-weight: 500; font-size: 0.95vw; }
+.w-day b i { font-style: normal; color: var(--grey); margin-left: 0.4vw; }
 
 /* the help button in the corner, and the guide it opens */
 .help {
@@ -104,6 +127,8 @@ footer { display: flex; justify-content: space-between; align-items: center; }
   cursor: none; outline: none;
   transition: transform 0.14s ease-out, border-color 0.14s, color 0.14s;
 }
+/* a green ring while a phone is connected */
+.help.on { border-color: var(--elec); box-shadow: var(--lift), 0 0 1.2vw color-mix(in srgb, var(--elec) 35%, transparent); }
 .help:hover, .help:focus { border-color: var(--spark); color: var(--spark); transform: scale(1.12); }
 
 .guide {

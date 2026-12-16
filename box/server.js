@@ -17,6 +17,7 @@ const crypto = require('crypto');
 const { execFileSync } = require('child_process');
 const { WebSocketServer } = require('ws');
 const qrcode = require('qrcode-generator');
+const { Weather } = require('./weather');
 const { Browser, defaultProfile } = require('./browser');
 
 const args = process.argv.slice(2);
@@ -161,6 +162,7 @@ const screenApi = {
 const clients = new Set();
 const pairCode = String(crypto.randomInt(0, 10000)).padStart(4, '0');
 const tokenFile = path.join(LOCAL, 'tokens.json');
+const weather = new Weather(LOCAL);
 let tokens = [];
 try { tokens = JSON.parse(fs.readFileSync(tokenFile, 'utf8')); } catch (e) { /* none yet */ }
 
@@ -206,6 +208,7 @@ function onMessage(c, raw) {
     case 'home': return screenApi.home().catch(() => {});
     case 'back': return screenApi.back();
     case 'open': return typeof m.app === 'string' && screenApi.open(m.app).catch(() => {});
+    case 'place': return weather.setPlace(m.lat, m.lon, m.name);
     case 'ping': return c.ws.send(JSON.stringify({ t: 'pong', n: m.n }));
   }
 }
@@ -230,6 +233,7 @@ function handle(req, res) {
     if (!isLocal(req)) return json(403, { error: 'only from the box itself' });
     if (url.pathname === '/api/apps') return json(200, APPS.map(({ id, name, note, colour, input, icon }) => ({ id, name, note, colour, input, icon })));
     if (url.pathname === '/api/info') return json(200, { name: NAME, code: pairCode, lan: lanOn, port: LAN_PORT, addresses: addresses(), remotes: [...clients].filter((c) => c.ok).length });
+    if (url.pathname === '/api/weather') return weather.get().then((w) => json(200, w), () => json(200, {}));
     if (url.pathname === '/api/pair.svg') {
       if (!lanOn || !addresses().length) { res.writeHead(404); return res.end(); }
       res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' });

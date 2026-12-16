@@ -54,6 +54,91 @@ function clock() {
   document.getElementById('date').textContent = now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
+// ---- weather
+
+// Drawings for the sky, on a 48 by 48 grid. One cloud shape is shared.
+const CLOUD = '<path class="cloud" d="M15 36h19a8 8 0 0 0 1.4-15.9A11 11 0 0 0 14.6 22.6 6.8 6.8 0 0 0 15 36z"/>';
+const rays = (cx, cy, r1, r2, n = 8) => Array.from({ length: n }, (_, i) => {
+  const a = (i * 2 * Math.PI) / n, x = Math.cos(a), y = Math.sin(a);
+  return `<path class="sun" d="M${(cx + x * r1).toFixed(1)} ${(cy + y * r1).toFixed(1)}L${(cx + x * r2).toFixed(1)} ${(cy + y * r2).toFixed(1)}"/>`;
+}).join('');
+const SUN = '<circle class="sun" cx="24" cy="24" r="8"/>' + rays(24, 24, 13, 18);
+const MOON = '<path class="moon" d="M31 9a15 15 0 1 0 9 26A13 13 0 0 1 31 9z"/>';
+const SMALL_SUN = '<circle class="sun" cx="17" cy="15" r="5.5"/>' + rays(17, 15, 9, 12.5);
+const SMALL_MOON = '<path class="moon" d="M20 6a9 9 0 1 0 6.5 14A8 8 0 0 1 20 6z"/>';
+const drops = (xs, long) => xs.map((x) => `<path class="wet" d="M${x} 40l-${long ? 3 : 1.5} ${long ? 6 : 3}"/>`).join('');
+const SKY = {
+  clear: (day) => (day ? SUN : MOON),
+  partly: (day) => (day ? SMALL_SUN : SMALL_MOON) + CLOUD,
+  cloudy: () => '<path d="M30 14a7 7 0 0 1 12 6"/>' + CLOUD,
+  fog: () => CLOUD.replace('36h19', '32h19').replace('0 0 0 15 36z', '0 0 0 15 32z') + '<path d="M10 38h28M14 43h20"/>',
+  drizzle: () => `<g transform="translate(0 -5)">${CLOUD}</g>` + drops([19, 29], false),
+  rain: () => `<g transform="translate(0 -5)">${CLOUD}</g>` + drops([17, 25, 33], true),
+  snow: () => `<g transform="translate(0 -5)">${CLOUD}</g>` + [16, 24, 32].map((x, i) => `<circle class="moon" cx="${x}" cy="${i === 1 ? 43 : 39}" r="1.2"/>`).join(''),
+  thunder: () => `<g transform="translate(0 -5)">${CLOUD}</g>` + '<path class="bolt" stroke-width="1.2" d="M26 33l-6 7h4.5l-2 6 6.5-8h-4.5z"/>',
+};
+// the numbers weather services use for the sky, and what they mean
+function sky(code) {
+  if (code === 0) return ['clear', 'Clear'];
+  if (code === 1) return ['partly', 'Mostly clear'];
+  if (code === 2) return ['partly', 'Partly cloudy'];
+  if (code === 3) return ['cloudy', 'Cloudy'];
+  if (code === 45 || code === 48) return ['fog', 'Fog'];
+  if (code >= 51 && code <= 57) return ['drizzle', 'Drizzle'];
+  if (code >= 61 && code <= 67) return ['rain', code >= 65 ? 'Heavy rain' : 'Rain'];
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return ['snow', 'Snow'];
+  if (code >= 80 && code <= 82) return ['rain', 'Showers'];
+  if (code >= 95) return ['thunder', 'Thunderstorm'];
+  return ['cloudy', ''];
+}
+const skyIcon = (code, day = true) => `<svg viewBox="0 0 48 48">${SKY[sky(code)[0]](day)}</svg>`;
+
+// small drawings for the facts, on a 24 by 24 grid
+const FACT = {
+  feels: '<path d="M10 14.5V5a2.5 2.5 0 0 1 5 0v9.5a4.5 4.5 0 1 1-5 0z"/><path class="sun" d="M12.5 17v-6"/>',
+  humidity: '<path class="wet" d="M12 3.5c3.5 4.2 6 7.3 6 10.5a6 6 0 0 1-12 0c0-3.200 2.5-6.300 6-10.5z"/>',
+  wind: '<path d="M3 9h10a3 3 0 1 0-3-3M3 14h15a3 3 0 1 1-3 3M3 19h6"/>',
+  rain: '<path class="wet" d="M3 12a9 9 0 0 1 18 0z"/><path d="M12 12v7a2 2 0 0 0 4 0"/>',
+  uv: '<circle class="sun" cx="12" cy="12" r="4"/>' + rays(12, 12, 7, 9.5),
+  sun: '<path class="sun" d="M5 17a7 7 0 0 1 14 0"/><path d="M2 20h20"/><path class="sun" d="M12 3v4M4.5 8.5l2.5 2.5M19.5 8.5l-2.5 2.5"/>',
+};
+const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const clockOf = (iso) => (iso || '').slice(11, 16);
+
+async function weather() {
+  const box = document.getElementById('weather');
+  try {
+    const w = await (await fetch('/api/weather')).json();
+    if (!w.now) { box.hidden = true; return; }
+    const fact = (icon, value, label) => `<div class="w-fact"><svg viewBox="0 0 24 24">${FACT[icon]}</svg><div><b>${value}</b><span class="label">${label}</span></div></div>`;
+    const uv = Math.round(w.today.uv);
+    const uvWord = uv >= 11 ? 'extreme' : uv >= 8 ? 'very high' : uv >= 6 ? 'high' : uv >= 3 ? 'moderate' : 'low';
+    box.innerHTML = `
+      <div class="w-now">
+        ${skyIcon(w.now.code, w.now.day)}
+        <div>
+          <div class="w-temp">${Math.round(w.now.temp)}<sup>°C</sup></div>
+          <div class="w-what">${sky(w.now.code)[1]}</div>
+          <div class="label" id="w-place"></div>
+        </div>
+      </div>
+      <div class="w-facts">
+        ${fact('feels', Math.round(w.now.feels) + '°', 'Feels like')}
+        ${fact('humidity', Math.round(w.now.humidity) + '%', 'Humidity')}
+        ${fact('wind', Math.round(w.now.wind) + ' km/h ' + COMPASS[Math.round(w.now.windFrom / 45) % 8], 'Wind')}
+        ${fact('rain', Math.round(w.today.rainChance ?? 0) + '%', 'Rain today')}
+        ${fact('uv', uv + ' ' + uvWord, 'UV')}
+        ${fact('sun', clockOf(w.today.sunrise) + ' / ' + clockOf(w.today.sunset), 'Sun up / down')}
+      </div>
+      <div class="w-days">
+        ${w.days.map((d) => `<div class="w-day"><span class="label">${new Date(d.date + 'T12:00').toLocaleDateString([], { weekday: 'short' })}</span>${skyIcon(d.code)}<b>${Math.round(d.high)}°<i>${Math.round(d.low)}°</i></b></div>`).join('')}
+      </div>`;
+    document.getElementById('w-place').textContent = w.place || '';
+    box.hidden = false;
+  } catch (e) { /* try again next time */ }
+}
+
+let lastRemotes = -1;
 async function info() {
   try {
     const i = await (await fetch('/api/info')).json();
@@ -74,12 +159,12 @@ async function info() {
       wait.hidden = !waiting;
       if (!waiting && tiles.firstChild) tiles.firstChild.focus();
     }
-    const el = document.getElementById('remote');
-    const dot = document.createElement('span'); dot.className = 'dot' + (i.remotes ? ' on' : '');
-    el.replaceChildren(dot, i.remotes ? (i.remotes === 1 ? 'Phone connected' : i.remotes + ' phones connected') : 'No phone connected');
+    help.classList.toggle('on', i.remotes > 0);
+    if (i.remotes !== lastRemotes) { lastRemotes = i.remotes; setTimeout(weather, 2500); }   // a phone may have brought a new place
   } catch (e) { /* service is restarting */ }
 }
 
 load();
 clock(); setInterval(clock, 10000);
 info(); setInterval(info, 1500);
+weather(); setInterval(weather, 5 * 60 * 1000);

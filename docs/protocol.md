@@ -24,6 +24,7 @@ Two ways in:
 | `{"t":"home"}` | Go to the home screen. |
 | `{"t":"back"}` | Go back one step. |
 | `{"t":"open","app":"youtube-tv"}` | Open an app from the list. |
+| `{"t":"place","lat":-27.47,"lon":153.03,"name":"Brisbane"}` | Roughly where the phone is, for the weather on the home screen. The box keeps two decimals. |
 | `{"t":"ping","n":123.4}` | The box answers with `pong` and the same `n`. Used to show the delay. |
 
 ## Box to phone
