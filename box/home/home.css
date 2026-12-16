@@ -53,7 +53,6 @@ header { display: flex; justify-content: space-between; align-items: flex-start;
 .clock .label { margin-top: 0.6vw; }
 
 main { flex: 1; display: flex; flex-direction: column; justify-content: center; }
-#count { margin-bottom: 1.2vw; }
 
 .tiles { display: grid; grid-template-columns: repeat(var(--across, 4), minmax(0, 1fr)); gap: 1.2vw; }
 .tile {
@@ -234,7 +233,6 @@ body[data-layout="compact"] .half { height: 1.7vw; font-size: 0.7vw; }
 /* list: one app on each line */
 body[data-layout="list"] .tiles { grid-template-columns: 38vw; gap: 0.8vw; }
 body[data-layout="list"] .tile { height: 5.6vw; flex-direction: row; align-items: center; gap: 1.4vw; padding: 0 1.6vw; }
-body[data-layout="list"] .tile .top .label { display: none; }
 body[data-layout="list"] .halves { margin: 0 0 0 auto; width: 16vw; }
 body[data-layout="list"] .tile .icon { width: 2.8vw; height: 2.8vw; }
 body[data-layout="list"] .tile b { margin-top: 0; font-size: 1.8vw; }

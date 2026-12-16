@@ -12,17 +12,16 @@ async function load() {
     if (last && last[0].name === app.name) last.push(app); else groups.push([app]);
   }
   document.body.style.setProperty('--across', Math.min(Math.max(groups.length, 4), 6));
-  document.getElementById('count').textContent = 'Apps / ' + String(groups.length).padStart(2, '0');
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
   const open = (app) => fetch('/api/open?app=' + encodeURIComponent(app.id));
-  tiles.replaceChildren(...groups.map((group, i) => {
+  tiles.replaceChildren(...groups.map((group) => {
     const app = group[0];
     const split = group.length > 1;
     const tile = el(split ? 'div' : 'button', split ? 'tile split' : 'tile');
     tile.style.setProperty('--c', app.colour);
     const top = el('div', 'top');
     const icon = el('img', 'icon'); icon.src = 'icons/' + app.icon; icon.alt = '';
-    top.append(app.icon ? icon : el('span'), el('span', 'label', String(i + 1).padStart(2, '0')));
+    if (app.icon) top.append(icon);
     tile.append(top, el('b', '', app.name));
     if (!split) {
       tile.append(el('span', 'note', app.note || ''));
