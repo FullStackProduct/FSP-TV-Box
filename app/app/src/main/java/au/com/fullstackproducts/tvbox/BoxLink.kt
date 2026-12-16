@@ -43,6 +43,7 @@ class BoxLink(private var box: Box, private val listener: Listener) {
         fun onDown()
         fun onState(app: String?, typing: Boolean)
         fun onLag(ms: Long)
+        fun onSettings(settings: JSONObject)
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -140,11 +141,13 @@ class BoxLink(private var box: Box, private val listener: Listener) {
                 val token = m.optString("token")
                 if (token.isNotEmpty()) box = box.copy(token = token, code = "")
                 box = box.copy(name = m.optString("name", box.name))
+                m.optJSONObject("settings")?.let { listener.onSettings(it) }
                 listener.onPaired(box)
                 listener.onUp()
             }
             "denied" -> { stop(); listener.onDenied() }
             "state" -> listener.onState(if (m.isNull("app")) null else m.optString("app"), m.optBoolean("typing"))
+            "settings" -> m.optJSONObject("settings")?.let { listener.onSettings(it) }
             "pong" -> listener.onLag(SystemClock.elapsedRealtime() - m.optLong("n"))
         }
     }
@@ -160,6 +163,7 @@ class BoxLink(private var box: Box, private val listener: Listener) {
     fun key(name: String) = send(JSONObject().put("t", "key").put("key", name))
     fun text(s: String) = send(JSONObject().put("t", "text").put("text", s))
     fun place(lat: Double, lon: Double, name: String) = send(JSONObject().put("t", "place").put("lat", lat).put("lon", lon).put("name", name))
+    fun set(key: String, value: Any) = send(JSONObject().put("t", "set").put("key", key).put("value", value))
     fun click() = say("click")
     fun home() = say("home")
     fun back() = say("back")

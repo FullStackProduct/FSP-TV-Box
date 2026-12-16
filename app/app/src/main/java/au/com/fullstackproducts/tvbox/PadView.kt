@@ -26,6 +26,9 @@ import kotlin.math.min
  *    held, and back happens when it is full.
  *
  * Each of these gives a short buzz.
+ *
+ * The pad is square and can sit higher or lower on the screen: drag the grip in its
+ * top right corner up or down.
  */
 class PadView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
 
@@ -34,6 +37,13 @@ class PadView @JvmOverloads constructor(context: Context, attrs: AttributeSet? =
     var onTap: ((Tap) -> Unit)? = null
     var onScroll: ((dx: Float, dy: Float) -> Unit)? = null
     var onBack: (() -> Unit)? = null
+
+    /** Called when the pad has been dragged to a new place. */
+    var onMoved: ((position: Float) -> Unit)? = null
+
+    /** Where the pad sits in the room it has: 0 is the top, 1 the bottom. */
+    var position = 1f
+        set(value) { field = value.coerceIn(0f, 1f); place() }
 
     /** The middle is drawn in the accent colour while the pointer is on, because it clicks. */
     var pointerOn = false
@@ -85,6 +95,9 @@ class PadView @JvmOverloads constructor(context: Context, attrs: AttributeSet? =
     private var wentBack = false
     private var holdShown = false
     private var scrolled = 0f        // finger travel since the last scroll tick
+    private var moving = false       // being dragged by its grip
+    private var grabY = 0f
+    private var grabAt = 0f
     private var flash: Tap? = null   // the part that lights up for a moment after a tap
 
     private val longPress = Runnable {
@@ -95,9 +108,31 @@ class PadView @JvmOverloads constructor(context: Context, attrs: AttributeSet? =
     }
     private val unflash = Runnable { flash = null; invalidate() }
 
+    /** As tall as it is wide, plus the room for its shadow, or as much of that as fits. */
+    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+        val w = MeasureSpec.getSize(widthSpec)
+        var h = w + (SHADOW_ROOM * density).toInt()
+        if (MeasureSpec.getMode(heightSpec) != MeasureSpec.UNSPECIFIED) h = min(h, MeasureSpec.getSize(heightSpec))
+        setMeasuredDimension(w, h)
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        place()
+    }
+
+    /** The room left over above or below the pad. */
+    private fun room() = (((parent as? View)?.height ?: 0) - height).coerceAtLeast(0).toFloat()
+
+    private fun place() {
+        if (!moving) translationY = position * room()
+    }
+
+    private fun onGrip(x: Float, y: Float) = x > width - GRIP * density && y < GRIP * density
+
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         cx = w / 2f
-        bottom = h - 12 * density          // room below for the shadow
+        bottom = h - SHADOW_ROOM * density
         cy = bottom / 2f
         middle = min(w.toFloat(), bottom) * 0.2f
 
@@ -118,6 +153,13 @@ class PadView @JvmOverloads constructor(context: Context, attrs: AttributeSet? =
         val half = density / 2
         shape.inset(half, half)
         canvas.drawRoundRect(shape, corner, corner, edge)
+
+        // the grip in the top right corner: six dots, lit while the pad is being moved
+        hint.color = if (moving) context.getColor(R.color.spark) else 0xFF5A6377.toInt()
+        for (i in 0..1) for (j in 0..2) {
+            canvas.drawCircle(w - (22 + i * 9) * density, (20 + j * 9) * density, 2 * density, hint)
+        }
+        hint.color = 0xFF5A6377.toInt()
 
         // arrows at the four edges
         arrow.strokeWidth = 3 * density
@@ -187,6 +229,15 @@ class PadView @JvmOverloads constructor(context: Context, attrs: AttributeSet? =
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                if (onGrip(e.x, e.y)) {
+                    moving = true
+                    grabY = e.rawY
+                    grabAt = translationY
+                    parent.requestDisallowInterceptTouchEvent(true)
+                    haptics.tick()
+                    invalidate()
+                    return true
+                }
                 downX = e.x; downY = e.y; lastX = e.x; lastY = e.y
                 downAt = System.currentTimeMillis()
                 touching = true; dragging = false; wentBack = false; holdShown = false; scrolled = 0f
@@ -194,6 +245,10 @@ class PadView @JvmOverloads constructor(context: Context, attrs: AttributeSet? =
                 postDelayed(longPress, HOLD_MS)
             }
             MotionEvent.ACTION_MOVE -> {
+                if (moving) {
+                    translationY = (grabAt + e.rawY - grabY).coerceIn(0f, room())
+                    return true
+                }
                 if (!dragging && !wentBack && hypot(e.x - downX, e.y - downY) > slop) {
                     dragging = true
                     removeCallbacks(longPress)
@@ -208,6 +263,7 @@ class PadView @JvmOverloads constructor(context: Context, attrs: AttributeSet? =
                 lastX = e.x; lastY = e.y
             }
             MotionEvent.ACTION_UP -> {
+                if (moving) return drop()
                 removeCallbacks(longPress)
                 if (!dragging && !wentBack) {
                     val part = partAt(downX, downY)
@@ -220,6 +276,7 @@ class PadView @JvmOverloads constructor(context: Context, attrs: AttributeSet? =
                 touching = false
             }
             MotionEvent.ACTION_CANCEL -> {
+                if (moving) return drop()
                 removeCallbacks(longPress)
                 touching = false
             }
@@ -228,7 +285,20 @@ class PadView @JvmOverloads constructor(context: Context, attrs: AttributeSet? =
         return true
     }
 
+    /** The pad was let go of: it stays where it is, and that is passed on to be remembered. */
+    private fun drop(): Boolean {
+        moving = false
+        val room = room()
+        position = if (room > 0f) translationY / room else position
+        haptics.click()
+        onMoved?.invoke(position)
+        invalidate()
+        return true
+    }
+
     private companion object {
+        const val SHADOW_ROOM = 12f         // dp below the pad for its shadow
+        const val GRIP = 60f                // dp, the size of the corner that moves the pad
         const val HOLD_MS = 550L
         const val HOLD_SHOWS_AFTER = 180L   // short taps never show the ring
         const val SCROLL_GAIN = 3.2f        // pixels on the TV for each dp of finger travel

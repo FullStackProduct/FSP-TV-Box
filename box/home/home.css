@@ -196,3 +196,39 @@ footer { display: flex; justify-content: space-between; align-items: center; }
 @keyframes turn { to { transform: rotate(360deg); } }
 @keyframes slide { 50% { transform: translateX(14px); } }
 @keyframes nudge { 50% { transform: translateX(9px); } }
+
+/* ---- choices made on the phone ---- */
+
+/* backgrounds */
+body[data-background="plain"] { --backdrop: linear-gradient(180deg, #151B30 0%, #0A0D17 100%); }
+body[data-background="black"] { --backdrop: #000; }
+body[data-background="aurora"] {
+  --backdrop:
+    radial-gradient(70vw 45vw at 8% 0%, rgba(47, 128, 255, 0.30) 0%, transparent 65%),
+    radial-gradient(60vw 40vw at 100% 20%, rgba(20, 200, 160, 0.20) 0%, transparent 65%),
+    radial-gradient(70vw 45vw at 60% 115%, rgba(255, 90, 31, 0.22) 0%, transparent 65%),
+    #0A0D17;
+}
+
+/* compact: more, smaller tiles */
+body[data-layout="compact"] .tiles { grid-template-columns: repeat(6, 1fr); gap: 1vw; }
+body[data-layout="compact"] .tile { height: 10.5vw; padding: 1.1vw 1.2vw; }
+body[data-layout="compact"] .tile .icon { width: 3vw; height: 3vw; }
+body[data-layout="compact"] .tile b { font-size: 1.5vw; }
+body[data-layout="compact"] .tile .note { font-size: 0.85vw; margin-top: 0.35vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body[data-layout="compact"] .tile .how { display: none; }
+
+/* list: one app on each line */
+body[data-layout="list"] .tiles { grid-template-columns: 38vw; gap: 0.8vw; }
+body[data-layout="list"] .tile { height: 5.6vw; flex-direction: row; align-items: center; gap: 1.4vw; padding: 0 1.6vw; }
+body[data-layout="list"] .tile .top .label, body[data-layout="list"] .tile .how { display: none; }
+body[data-layout="list"] .tile .icon { width: 2.8vw; height: 2.8vw; }
+body[data-layout="list"] .tile b { margin-top: 0; font-size: 1.8vw; }
+body[data-layout="list"] .tile .note { margin: 0 0 0 auto; }
+body[data-layout="list"] .tile:hover, body[data-layout="list"] .tile:focus { transform: translateX(0.6vw); }
+
+/* things that can be hidden */
+.no-brand .brand .mark, .no-brand .brand .label, .no-brand .logo, .no-brand .wait-brand .label { display: none; }
+.no-brand .wait-name { margin-top: 0; }
+.no-clock .clock { visibility: hidden; }
+.no-weather .weather { display: none; }

@@ -39,7 +39,8 @@ document.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); (lastTile || all[all.length - 1]).focus(); }
     return;
   }
-  const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 4, ArrowUp: -4 }[e.key];
+  const across = { tiles: 4, compact: 6, list: 1 }[document.body.dataset.layout] || 4;
+  const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: across, ArrowUp: -across }[e.key];
   if (!step) return;
   e.preventDefault();
   const to = (i < 0 ? 0 : i) + step;
@@ -137,11 +138,23 @@ async function weather() {
   } catch (e) { /* try again next time */ }
 }
 
+// how the screen looks, as chosen on the phone
+function look(s) {
+  if (!s) return;
+  const b = document.body;
+  b.dataset.layout = s.layout;
+  b.dataset.background = s.background;
+  b.classList.toggle('no-brand', !s.branding);
+  b.classList.toggle('no-clock', !s.clock);
+  b.classList.toggle('no-weather', !s.weather);
+}
+
 let lastRemotes = -1;
 async function info() {
   try {
     const i = await (await fetch('/api/info')).json();
     document.getElementById('name').textContent = i.name;
+    look(i.settings);
     // No phone yet: the waiting screen with the code to scan covers the home screen.
     // The code is asked for again when the address or the code changes.
     const waiting = !i.remotes && i.lan && i.addresses.length > 0;

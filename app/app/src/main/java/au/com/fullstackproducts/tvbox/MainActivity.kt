@@ -18,8 +18,10 @@ import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.SeekBar
+import android.widget.Switch
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,6 +31,7 @@ import androidx.core.view.updatePadding
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import kotlin.concurrent.thread
+import org.json.JSONObject
 
 class MainActivity : ComponentActivity(), BoxLink.Listener {
 
@@ -52,6 +55,7 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
     private var box: Box? = null
     private var up = false
     private var lag = -1L
+    private var screen = JSONObject()   // how the TV's home screen looks, as the box last told us
     private var pointerOn = false
     private var boxTyping = false
     private var typed = ""          // what the phone has sent to the field on the TV so far
@@ -105,6 +109,8 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
     override fun onStart() {
         super.onStart()
         if (box != null && link == null) open(box!!)
+        // the pointer is on unless it was turned off the last time
+        if (box != null && motion.available && settings.getBoolean("pointer", true)) setPointer(true)
     }
 
     override fun onStop() {
@@ -214,8 +220,14 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
         }
         pad.onScroll = { dx, dy -> link?.scroll(dx, dy) }
         pad.onBack = { link?.back() }
+        pad.position = settings.getFloat("padPosition", 1f)
+        pad.onMoved = { settings.edit().putFloat("padPosition", it).apply() }
 
-        pointer.setOnClickListener { haptics.click(); setPointer(!pointerOn) }
+        pointer.setOnClickListener {
+            haptics.click()
+            setPointer(!pointerOn)
+            settings.edit().putBoolean("pointer", pointerOn).apply()
+        }
         findViewById<View>(R.id.home).setOnClickListener { haptics.click(); link?.home() }
         findViewById<View>(R.id.play).setOnClickListener { haptics.click(); link?.key("MediaPlayPause") }
         findViewById<View>(R.id.type).setOnClickListener { haptics.click(); showTyping(typeField.visibility != View.VISIBLE) }
@@ -223,8 +235,12 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
         findViewById<View>(R.id.more).setOnClickListener { anchor ->
             PopupMenu(this, anchor).apply {
                 menu.add(0, 1, 0, R.string.pointer_settings)
-                menu.add(0, 2, 1, R.string.forget)
-                setOnMenuItemClickListener { item -> if (item.itemId == 1) pointerSettings() else forget(); true }
+                menu.add(0, 3, 1, R.string.screen_settings)
+                menu.add(0, 2, 2, R.string.forget)
+                setOnMenuItemClickListener { item ->
+                    when (item.itemId) { 1 -> pointerSettings(); 3 -> screenSettings(); else -> forget() }
+                    true
+                }
                 show()
             }
         }
@@ -310,6 +326,60 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
         dialog.show()
     }
 
+    /** How the TV's home screen looks: layout, background, and what is shown. The box keeps these; the phone only changes them. */
+    private fun screenSettings() {
+        val view = layoutInflater.inflate(R.layout.screen_settings, null)
+
+        fun choices(rowId: Int, key: String, options: List<Pair<String, Int>>) {
+            val row = view.findViewById<LinearLayout>(rowId)
+            val chips = options.map { (value, label) ->
+                (layoutInflater.inflate(R.layout.chip, row, false) as TextView).also { chip ->
+                    chip.setText(label)
+                    chip.tag = value
+                    row.addView(chip)
+                }
+            }
+            fun mark() = chips.forEach {
+                it.isSelected = it.tag == screen.optString(key)
+                it.setTextColor(getColor(if (it.isSelected) R.color.ink else R.color.key_text))
+            }
+            chips.forEach { chip ->
+                chip.setOnClickListener {
+                    haptics.click()
+                    screen.put(key, chip.tag)
+                    link?.set(key, chip.tag)
+                    mark()
+                }
+            }
+            mark()
+        }
+        fun switch(id: Int, key: String) = view.findViewById<Switch>(id).apply {
+            isChecked = screen.optBoolean(key, true)
+            setOnCheckedChangeListener { _, on -> screen.put(key, on); link?.set(key, on); if (key == "branding") showBranding() }
+        }
+
+        choices(R.id.layouts, "layout", listOf("tiles" to R.string.layout_tiles, "compact" to R.string.layout_compact, "list" to R.string.layout_list))
+        choices(R.id.backgrounds, "background", listOf("grid" to R.string.bg_grid, "plain" to R.string.bg_plain, "black" to R.string.bg_black, "aurora" to R.string.bg_aurora))
+        switch(R.id.branding, "branding")
+        switch(R.id.clock, "clock")
+        switch(R.id.weather, "weather")
+
+        val dialog = android.app.Dialog(this, R.style.Sheet)
+        dialog.setContentView(view)
+        dialog.window?.apply {
+            setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
+            setGravity(android.view.Gravity.BOTTOM)
+            setDimAmount(0.35f)
+        }
+        view.findViewById<View>(R.id.done).setOnClickListener { dialog.dismiss() }
+        dialog.show()
+    }
+
+    /** With branding off, the mark leaves the top of the remote as well as the TV. */
+    private fun showBranding() {
+        findViewById<View>(R.id.brandMark).visibility = if (screen.optBoolean("branding", true)) View.VISIBLE else View.GONE
+    }
+
     private fun clearTyped() {
         settingText = true
         typeField.setText("")
@@ -383,6 +453,11 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
             .putString("host", box.host).putInt("port", box.port)
             .putString("fingerprint", box.fingerprint).putString("name", box.name)
             .putString("token", box.token).apply()
+    }
+
+    override fun onSettings(settings: JSONObject) {
+        screen = settings
+        showBranding()
     }
 
     override fun onDenied() {

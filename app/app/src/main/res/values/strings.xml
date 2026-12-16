@@ -33,4 +33,17 @@
     <string name="percent">%1$d%%</string>
     <string name="reset">Reset</string>
     <string name="done">Done</string>
+    <string name="screen_settings">TV screen</string>
+    <string name="layout">Layout</string>
+    <string name="layout_tiles">Tiles</string>
+    <string name="layout_compact">Compact</string>
+    <string name="layout_list">List</string>
+    <string name="background">Background</string>
+    <string name="bg_grid">Grid</string>
+    <string name="bg_plain">Plain</string>
+    <string name="bg_black">Black</string>
+    <string name="bg_aurora">Colour</string>
+    <string name="show_branding">Full Stack Products branding</string>
+    <string name="show_clock">Clock</string>
+    <string name="show_weather">Weather</string>
 </resources>

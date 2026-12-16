@@ -60,7 +60,7 @@ cd app
 
 Start the app and scan the code on the TV. After that it reconnects by itself.
 
-The remote is one big pad, made to be used without looking down:
+The remote is one big square pad, made to be used without looking down:
 
 - Tap near an edge to move that way. Tap the middle for OK.
 - Swipe to scroll.
@@ -68,6 +68,10 @@ The remote is one big pad, made to be used without looking down:
 - **Pointer** turns the phone into a pointer you aim by moving it. While it is
   on, OK clicks where the pointer is. Its speed, and how much hand shake
   is ignored, are set under the three dots.
+- The pad can sit higher or lower: drag the dots in its top right corner. The
+  app remembers where you put it, and whether the pointer was on.
+- **TV screen**, under the three dots, changes how the home screen looks: its
+  layout and background, and whether the branding, clock and weather show.
 - **Type** brings up the keyboard. It also comes up by itself when a text field
   is selected on the TV.
 

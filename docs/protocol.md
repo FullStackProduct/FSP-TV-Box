@@ -24,6 +24,7 @@ Two ways in:
 | `{"t":"home"}` | Go to the home screen. |
 | `{"t":"back"}` | Go back one step. |
 | `{"t":"open","app":"youtube-tv"}` | Open an app from the list. |
+| `{"t":"set","key":"layout","value":"compact"}` | Change how the home screen looks. Keys and values: `layout` (`tiles`, `compact`, `list`), `background` (`grid`, `plain`, `black`, `aurora`), and `branding`, `clock`, `weather` (`true` or `false`). |
 | `{"t":"place","lat":-27.47,"lon":153.03,"name":"Brisbane"}` | Roughly where the phone is, for the weather on the home screen. The box keeps two decimals. |
 | `{"t":"ping","n":123.4}` | The box answers with `pong` and the same `n`. Used to show the delay. |
 
@@ -31,7 +32,8 @@ Two ways in:
 
 | Message | Meaning |
 | --- | --- |
-| `{"t":"welcome","name":"TV box","token":"...","apps":[...]}` | Paired. Keep the token. Each app has `id`, `name`, `note`, `colour` and `input` (`pointer` or `arrows`). |
+| `{"t":"welcome","name":"TV box","token":"...","settings":{...},"apps":[...]}` | Paired. Keep the token. `settings` is how the home screen looks now. Each app has `id`, `name`, `note`, `colour` and `input` (`pointer` or `arrows`). |
 | `{"t":"denied"}` | Wrong code or unknown token. |
 | `{"t":"state","app":"youtube","url":"...","title":"...","typing":true,"screen":{"w":1920,"h":1080}}` | What is on the TV. `typing` is true while a text field is selected, which is when the phone shows its keyboard. `app` is `null` on the home screen. |
+| `{"t":"settings","settings":{...}}` | The home screen settings changed. |
 | `{"t":"pong","n":123.4}` | Answer to `ping`. |

@@ -163,6 +163,28 @@ const clients = new Set();
 const pairCode = String(crypto.randomInt(0, 10000)).padStart(4, '0');
 const tokenFile = path.join(LOCAL, 'tokens.json');
 const weather = new Weather(LOCAL);
+
+// How the home screen looks. Changed from the phone, kept between restarts.
+const settingsFile = path.join(LOCAL, 'settings.json');
+const CHOICES = {
+  layout: ['tiles', 'compact', 'list'],
+  background: ['grid', 'plain', 'black', 'aurora'],
+  branding: [true, false], clock: [true, false], weather: [true, false],
+};
+const settings = { layout: 'tiles', background: 'grid', branding: true, clock: true, weather: true };
+try {
+  const saved = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
+  for (const key of Object.keys(CHOICES)) if (CHOICES[key].includes(saved[key])) settings[key] = saved[key];
+} catch (e) { /* the defaults */ }
+
+function setSetting(key, value) {
+  if (!Object.hasOwn(CHOICES, key) || !CHOICES[key].includes(value)) return;
+  settings[key] = value;
+  fs.mkdirSync(LOCAL, { recursive: true });
+  fs.writeFileSync(settingsFile, JSON.stringify(settings));
+  const msg = JSON.stringify({ t: 'settings', settings });
+  for (const c of clients) if (c.ok && c.ws.readyState === 1) c.ws.send(msg);
+}
 let tokens = [];
 try { tokens = JSON.parse(fs.readFileSync(tokenFile, 'utf8')); } catch (e) { /* none yet */ }
 
@@ -175,7 +197,7 @@ function announce() {
 
 function welcome(c, token) {
   c.ok = true;
-  c.ws.send(JSON.stringify({ t: 'welcome', name: NAME, token, apps: APPS.map(({ id, name, note, colour, input, icon }) => ({ id, name, note, colour, input, icon })) }));
+  c.ws.send(JSON.stringify({ t: 'welcome', name: NAME, token, settings, apps: APPS.map(({ id, name, note, colour, input, icon }) => ({ id, name, note, colour, input, icon })) }));
   c.ws.send(JSON.stringify(publicState()));
 }
 
@@ -208,6 +230,7 @@ function onMessage(c, raw) {
     case 'home': return screenApi.home().catch(() => {});
     case 'back': return screenApi.back();
     case 'open': return typeof m.app === 'string' && screenApi.open(m.app).catch(() => {});
+    case 'set': return setSetting(m.key, m.value);
     case 'place': return weather.setPlace(m.lat, m.lon, m.name);
     case 'ping': return c.ws.send(JSON.stringify({ t: 'pong', n: m.n }));
   }
@@ -232,7 +255,7 @@ function handle(req, res) {
     // the home screen asks these; nothing outside the box may
     if (!isLocal(req)) return json(403, { error: 'only from the box itself' });
     if (url.pathname === '/api/apps') return json(200, APPS.map(({ id, name, note, colour, input, icon }) => ({ id, name, note, colour, input, icon })));
-    if (url.pathname === '/api/info') return json(200, { name: NAME, code: pairCode, lan: lanOn, port: LAN_PORT, addresses: addresses(), remotes: [...clients].filter((c) => c.ok).length });
+    if (url.pathname === '/api/info') return json(200, { name: NAME, settings, code: pairCode, lan: lanOn, port: LAN_PORT, addresses: addresses(), remotes: [...clients].filter((c) => c.ok).length });
     if (url.pathname === '/api/weather') return weather.get().then((w) => json(200, w), () => json(200, {}));
     if (url.pathname === '/api/pair.svg') {
       if (!lanOn || !addresses().length) { res.writeHead(404); return res.end(); }
