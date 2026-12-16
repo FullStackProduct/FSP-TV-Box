@@ -26,6 +26,49 @@
 
   if (window.top !== window) return;
 
+  // films: when a large video starts, tell the service. For apps that ask for it, the
+  // service answers by calling __tvboxFill, which makes the player cover the whole page,
+  // so the site's menus are not left around the picture. The player around the video is
+  // what grows, so its own controls come along. A style does it, because a page is not
+  // always allowed to go full screen by itself.
+  let film = null, filled = null, watch = 0;
+  document.addEventListener('playing', (e) => {
+    const v = e.target;
+    if (!v || v.tagName !== 'VIDEO' || filled || document.fullscreenElement) return;
+    if (v.getBoundingClientRect().width < window.innerWidth * 0.5) return;
+    film = v;
+    report({ film: true });
+  }, true);
+  const unfill = () => {
+    clearInterval(watch);
+    if (filled) filled.classList.remove('__tvbox_fill');
+    document.documentElement.classList.remove('__tvbox_filled');
+    filled = null;
+  };
+  window.__tvboxFill = () => {
+    if (!film || !film.isConnected || filled) return;
+    if (!document.getElementById('__tvbox_style')) {
+      const style = document.createElement('style');
+      style.id = '__tvbox_style';
+      style.textContent = '.__tvbox_fill{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;' +
+        'max-width:none!important;max-height:none!important;margin:0!important;z-index:2147483646!important;background:#000!important}' +
+        'html.__tvbox_filled{overflow:hidden!important}';
+      document.head.appendChild(style);
+    }
+    const size = film.getBoundingClientRect();
+    filled = film;
+    for (let up = film.parentElement; up && up !== document.body; up = up.parentElement) {
+      const r = up.getBoundingClientRect();
+      if (r.width > size.width * 1.1 || r.height > size.height * 1.1) break;
+      filled = up;
+    }
+    filled.classList.add('__tvbox_fill');
+    document.documentElement.classList.add('__tvbox_filled');
+    // sites change page without loading a new one, so watch for the film going away
+    const page = location.pathname;
+    watch = setInterval(() => { if (!film.isConnected || location.pathname !== page) unfill(); }, 500);
+  };
+
   // the pointer, only in the top page
   let dot = null, hide = 0;
   const make = () => {

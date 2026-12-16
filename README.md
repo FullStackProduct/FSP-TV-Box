@@ -155,7 +155,9 @@ Apps are web pages, listed in `box/apps.json`:
 
 `input` says how the app is best steered, `pointer` or `arrows`. `icon` is a
 file in `box/home/icons/`. A `userAgent`
-can be added for sites that have a TV layout.
+can be added for sites that have a TV layout. With `"video": "full"` a film
+that starts playing is made to cover the whole screen, so the site's menus are
+not left around it.
 
 Tubi is in the list as an example of a free streaming site. It pays for itself
 with adverts, so leave Brave's ad blocking off for it. Paid services that need

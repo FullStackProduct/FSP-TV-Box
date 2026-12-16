@@ -25,7 +25,8 @@
     "url": "https://tubitv.com/",
     "colour": "#FF5A1F",
     "input": "pointer",
-    "icon": "tubi.svg"
+    "icon": "tubi.svg",
+    "video": "full"
   },
   {
     "id": "search",

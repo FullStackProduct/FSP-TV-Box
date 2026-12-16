@@ -87,6 +87,10 @@ const screenApi = {
       let data = {};
       try { data = JSON.parse(p.payload); } catch (e) { return; }
       if (typeof data.typing === 'boolean' && data.typing !== state.typing) { state.typing = data.typing; announce(); }
+      // a film has started in an app that asks for films to fill the screen
+      if (data.film && (currentApp() || {}).video === 'full') {
+        browser.send('Runtime.evaluate', { expression: 'window.__tvboxFill && window.__tvboxFill()' }).catch(() => {});
+      }
     });
     browser.on('Page.frameNavigated', (p) => {
       if (p.frame.parentId) return;
