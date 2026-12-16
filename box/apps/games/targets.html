@@ -87,6 +87,12 @@ function finish() {
 
 $('go').addEventListener('click', start);
 $('go').focus();
+
+// back on the phone leaves the game; OK starts it
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' || e.key === 'Backspace') { e.preventDefault(); location.href = './'; }
+  else if (e.key === 'Enter' && !$('panel').classList.contains('hidden')) { e.preventDefault(); $('go').click(); }
+});
 </script>
 </body>
 </html>

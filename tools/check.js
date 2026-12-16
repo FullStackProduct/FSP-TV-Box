@@ -30,21 +30,21 @@ ws.addEventListener('open', async () => {
   send({ t: 'ping', n: performance.now() });
   await until('answers a ping', () => pong > 0);
 
-  send({ t: 'open', app: 'targets' });
-  await until('opens an app when asked', () => state.app === 'targets' && /targets/.test(state.url));
+  send({ t: 'open', app: 'games' });
+  await until('opens an app when asked', () => state.app === 'games' && /games/.test(state.url));
 
   send({ t: 'home' });
   await until('home button goes home', () => state.app === null && /\/home\//.test(state.url));
   await sleep(600);
 
-  // last of four tiles: 84.65% across, a little below the middle
+  // last of five tiles: 86.5% across, a little below the middle
   const { w, h } = state.screen;
   send({ t: 'move', dx: -4000, dy: -4000 });
   await sleep(100);
-  send({ t: 'move', dx: 0.8465 * 1920, dy: (h / 2 + 0.03 * w) * (1920 / w) });
+  send({ t: 'move', dx: 0.865 * 1920, dy: (h / 2 + 0.03 * w) * (1920 / w) });
   await sleep(300);
   send({ t: 'click' });
-  await until('pointer moves onto a tile and the click opens it', () => state.app === 'targets');
+  await until('pointer moves onto a tile and the click opens it', () => state.app === 'games');
 
   send({ t: 'home' });
   await until('back on the home screen', () => state.app === null);

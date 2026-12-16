@@ -1,0 +1,56 @@
+/* Shared by the games and the page that lists them. Sizes are in vw so everything
+   looks the same on any 16:9 screen. */
+
+@font-face { font-family: Archivo; font-weight: 800; src: url(/home/fonts/archivo-latin-800-normal.woff2) format("woff2"); }
+@font-face { font-family: Archivo; font-weight: 900; src: url(/home/fonts/archivo-latin-900-normal.woff2) format("woff2"); }
+@font-face { font-family: Inter; font-weight: 400; src: url(/home/fonts/inter-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: Inter; font-weight: 600; src: url(/home/fonts/inter-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "DM Mono"; font-weight: 500; src: url(/home/fonts/dm-mono-latin-500-normal.woff2) format("woff2"); }
+
+:root {
+  --ink: #0E1220; --ink-2: #1B2236; --line: #2A3350; --paper: #F5F1E8; --grey: #8A93A6;
+  --mech: #FF5A1F; --elec: #14C8A0; --code: #2F80FF; --spark: #FFC533;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background:
+    radial-gradient(var(--ink-2) 0.08vw, transparent 0.09vw) 0 0 / 1.6vw 1.6vw,
+    radial-gradient(120vw 70vw at 18% -10%, #1A2340 0%, transparent 60%),
+    var(--ink);
+  color: var(--paper);
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  overflow: hidden; cursor: none; user-select: none;
+}
+.label { font-family: "DM Mono", Consolas, monospace; font-weight: 500; font-size: 0.82vw; letter-spacing: 0.16em; text-transform: uppercase; color: var(--grey); }
+
+/* the bar over a game: its name on the left, the score on the right */
+.top { position: absolute; left: 5vw; right: 5vw; top: 2.2vw; height: 3.4vw; display: flex; justify-content: space-between; align-items: center; }
+.top h1 { font-family: Archivo, sans-serif; font-weight: 900; font-size: 1.9vw; letter-spacing: -0.01em; margin: 0; }
+.top .score { display: flex; gap: 2.4vw; align-items: baseline; }
+.top .score b { font-family: "DM Mono", Consolas, monospace; font-weight: 500; font-size: 1.5vw; color: var(--paper); margin-left: 0.7vw; }
+
+/* the playing field: 16 by 8, in the middle of what is left of the screen */
+canvas, .field {
+  position: absolute; left: 5vw; top: 6.4vw; width: 90vw; height: 45vw;
+  border: 0.1vw solid var(--line); border-radius: 0.5vw;
+  background: linear-gradient(180deg, #131929 0%, #0B0E18 100%);
+  box-shadow: 0 0.1vw 0 rgba(255, 255, 255, 0.05) inset, 0 0.8vw 1.6vw rgba(0, 0, 0, 0.4);
+}
+.field { overflow: hidden; }
+
+/* the panel before a game and after it */
+.panel {
+  position: absolute; left: 5vw; top: 6.4vw; width: 90vw; height: 45vw; z-index: 2;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  background: rgba(11, 14, 24, 0.86); border-radius: 0.5vw;
+}
+.panel[hidden] { display: none; }
+.panel h2 { font-family: Archivo, sans-serif; font-weight: 900; font-size: 4vw; letter-spacing: -0.02em; margin: 0 0 0.9vw; }
+.panel p { font-size: 1.3vw; line-height: 1.45; color: var(--grey); margin: 0 0 2.2vw; max-width: 42vw; }
+.panel .go {
+  font-family: Archivo, sans-serif; font-weight: 800; font-size: 1.4vw; color: var(--ink);
+  background: linear-gradient(180deg, #35E0B9, #0FAE8A); border: 0.1vw solid #5CEBCB; border-radius: 0.5vw;
+  padding: 0.9vw 2.6vw; box-shadow: 0 0.6vw 1.2vw rgba(0, 0, 0, 0.4);
+}
+.panel .label { margin-top: 1.6vw; }

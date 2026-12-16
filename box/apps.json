@@ -37,12 +37,12 @@
     "icon": "media.svg"
   },
   {
-    "id": "targets",
-    "name": "Targets",
-    "note": "A pointer game",
-    "url": "/apps/targets/",
+    "id": "games",
+    "name": "Games",
+    "note": "Snake, Tennis, Bricks and more",
+    "url": "/apps/games/",
     "colour": "#14C8A0",
-    "input": "pointer",
-    "icon": "targets.svg"
+    "input": "arrows",
+    "icon": "games.svg"
   }
 ]

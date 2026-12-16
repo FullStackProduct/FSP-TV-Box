@@ -86,6 +86,23 @@ Bravia Sync or Simplink. Not tried on a real TV yet.
 
 In the simulation there is no TV to switch, so the home screen goes dark instead.
 
+## Games
+
+The **Games** tile opens a small collection, each in one HTML file and one
+script under `box/apps/games/`:
+
+| Game | How it is played |
+| --- | --- |
+| Snake | Tap an edge or swipe to turn |
+| Tennis | You against the box. Aim the phone, or tap up and down |
+| Bricks | Aim the phone, or tap left and right |
+| Blocks | Falling shapes. Left and right move, up or OK turns, down drops. With the pointer on, the shape follows where you aim and OK turns it |
+| Pairs | Tap an edge to move, OK to turn a card |
+| Targets | Thirty seconds of hitting circles with the pointer |
+
+Back on the phone leaves a game. Best scores are kept on the box. `game.js` has
+what the games share, so a new one is mostly its own rules.
+
 ## Send to TV
 
 Use "Share" in any app on the phone and pick **Send to TV**. A link in what was

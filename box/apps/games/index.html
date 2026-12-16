@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Games</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="game.css">
+<style>
+  body { display: flex; flex-direction: column; justify-content: center; padding: 3.4vw 5vw; }
+  h1 { font-family: Archivo, sans-serif; font-weight: 900; font-size: 3.2vw; letter-spacing: -0.02em; margin: 0.6vw 0 2.6vw; }
+  .games { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1.1vw; }
+  .game {
+    position: relative; height: 19vw; padding: 1.5vw; display: flex; flex-direction: column; text-align: left;
+    border: 0.1vw solid var(--line); border-radius: 0.5vw; background: linear-gradient(180deg, #232C46 0%, #171D30 100%);
+    box-shadow: 0 0.1vw 0 rgba(255, 255, 255, 0.06) inset, 0 0.7vw 1.4vw rgba(0, 0, 0, 0.38);
+    color: inherit; font: inherit; cursor: none; outline: none;
+    transition: transform 0.14s ease-out, border-color 0.14s;
+  }
+  .game svg { width: 100%; height: 8vw; border-radius: 0.3vw; background: #0B0E18; }
+  .game b { margin-top: auto; font-family: Archivo, sans-serif; font-weight: 900; font-size: 1.9vw; letter-spacing: -0.02em; line-height: 1; }
+  .game span { font-size: 0.92vw; color: var(--grey); margin-top: 0.6vw; line-height: 1.35; }
+  .game:focus { transform: translateY(-0.6vw) scale(1.02); border-color: var(--c); box-shadow: 0 0 0 0.16vw var(--c), 0 1.6vw 2.6vw rgba(0, 0, 0, 0.5); }
+</style>
+</head>
+<body>
+<div class="label">Games / 06</div>
+<h1>Pick a game</h1>
+<div class="games" id="games">
+  <button class="game" data-go="snake.html" style="--c: #14C8A0">
+    <svg viewBox="0 0 160 80"><path d="M30 55h50v-30h40" fill="none" stroke="#14C8A0" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/><rect x="115" y="20" width="10" height="10" rx="2" fill="#F5F1E8"/><rect x="134" y="50" width="10" height="10" rx="2" fill="#FFC533"/></svg>
+    <b>Snake</b><span>Eat, grow, do not bite yourself</span>
+  </button>
+  <button class="game" data-go="tennis.html" style="--c: #FF5A1F">
+    <svg viewBox="0 0 160 80"><path d="M80 6v68" stroke="#2A3350" stroke-width="2" stroke-dasharray="6 6"/><rect x="14" y="22" width="6" height="28" rx="3" fill="#14C8A0"/><rect x="140" y="34" width="6" height="28" rx="3" fill="#FF5A1F"/><circle cx="62" cy="34" r="5" fill="#F5F1E8"/></svg>
+    <b>Tennis</b><span>You against the box, first to seven</span>
+  </button>
+  <button class="game" data-go="bricks.html" style="--c: #FFC533">
+    <svg viewBox="0 0 160 80"><g><rect x="14" y="10" width="30" height="8" rx="2" fill="#FF5A1F"/><rect x="48" y="10" width="30" height="8" rx="2" fill="#FF5A1F"/><rect x="82" y="10" width="30" height="8" rx="2" fill="#FF5A1F"/><rect x="116" y="10" width="30" height="8" rx="2" fill="#FF5A1F"/><rect x="14" y="22" width="30" height="8" rx="2" fill="#FFC533"/><rect x="82" y="22" width="30" height="8" rx="2" fill="#FFC533"/><rect x="116" y="22" width="30" height="8" rx="2" fill="#FFC533"/><rect x="14" y="34" width="30" height="8" rx="2" fill="#14C8A0"/><rect x="116" y="34" width="30" height="8" rx="2" fill="#14C8A0"/></g><circle cx="70" cy="46" r="4" fill="#F5F1E8"/><rect x="62" y="66" width="40" height="6" rx="3" fill="#14C8A0"/></svg>
+    <b>Bricks</b><span>Clear the wall with the ball</span>
+  </button>
+  <button class="game" data-go="blocks.html" style="--c: #B9A7FF">
+    <svg viewBox="0 0 160 80"><g><rect x="56" y="58" width="14" height="14" rx="3" fill="#14C8A0"/><rect x="72" y="58" width="14" height="14" rx="3" fill="#14C8A0"/><rect x="88" y="58" width="14" height="14" rx="3" fill="#FFC533"/><rect x="88" y="42" width="14" height="14" rx="3" fill="#FFC533"/><rect x="40" y="58" width="14" height="14" rx="3" fill="#2F80FF"/><rect x="40" y="42" width="14" height="14" rx="3" fill="#2F80FF"/><rect x="104" y="58" width="14" height="14" rx="3" fill="#FF5A1F"/></g><g fill="#B9A7FF"><rect x="64" y="8" width="14" height="14" rx="3"/><rect x="64" y="24" width="14" height="14" rx="3"/><rect x="80" y="24" width="14" height="14" rx="3"/></g></svg>
+    <b>Blocks</b><span>Fill rows with falling shapes</span>
+  </button>
+  <button class="game" data-go="pairs.html" style="--c: #2F80FF">
+    <svg viewBox="0 0 160 80"><rect x="28" y="14" width="30" height="52" rx="4" fill="#1B2236" stroke="#2A3350" stroke-width="2"/><rect x="65" y="14" width="30" height="52" rx="4" fill="#0E1220" stroke="#2F80FF" stroke-width="2"/><rect x="102" y="14" width="30" height="52" rx="4" fill="#0E1220" stroke="#2F80FF" stroke-width="2"/><path d="M80 30l9 16H71z" fill="#2F80FF"/><path d="M117 30l9 16h-18z" fill="#2F80FF"/></svg>
+    <b>Pairs</b><span>Find the eight matching pairs</span>
+  </button>
+  <button class="game" data-go="targets.html" style="--c: #F5F1E8">
+    <svg viewBox="0 0 160 80"><circle cx="48" cy="44" r="16" fill="#FF5A1F"/><circle cx="104" cy="30" r="10" fill="#14C8A0"/><circle cx="132" cy="58" r="6" fill="#2F80FF"/><path d="M84 46l16 9-7 2-3 8z" fill="#F5F1E8"/></svg>
+    <b>Targets</b><span>Thirty seconds with the pointer</span>
+  </button>
+</div>
+<script>
+// The list of games. Left and right move, OK opens, back goes home.
+const games = [...document.querySelectorAll('.game')];
+for (const g of games) {
+  g.addEventListener('click', () => { sessionStorage.setItem('game', g.dataset.go); location.href = g.dataset.go; });
+  g.addEventListener('mouseenter', () => g.focus());
+}
+// coming back from a game, the one that was played is still selected
+(games.find((g) => g.dataset.go === sessionStorage.getItem('game')) || games[0]).focus();
+window.addEventListener('keydown', (e) => {
+  const i = games.indexOf(document.activeElement);
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+    e.preventDefault();
+    games[Math.max(0, Math.min(games.length - 1, (i < 0 ? 0 : i) + (e.key === 'ArrowRight' ? 1 : -1)))].focus();
+  } else if (e.key === 'Escape' || e.key === 'Backspace') {
+    e.preventDefault();
+    fetch('/api/home');
+  }
+});
+</script>
+</body>
+</html>
