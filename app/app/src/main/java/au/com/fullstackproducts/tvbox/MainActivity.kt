@@ -39,7 +39,7 @@ import kotlin.concurrent.thread
 import org.json.JSONArray
 import org.json.JSONObject
 
-class MainActivity : ComponentActivity(), BoxLink.Listener {
+class MainActivity : ComponentActivity(), BoxLink.Listener, BleSetup.Listener {
 
     private val prefs by lazy { getSharedPreferences("box", Context.MODE_PRIVATE) }
     private val settings by lazy { getSharedPreferences("settings", Context.MODE_PRIVATE) }
@@ -85,6 +85,15 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
     private var wifiDialog: android.app.Dialog? = null
     private var wifiShow: ((JSONObject, JSONArray) -> Unit)? = null
     private var wifiSay: ((String) -> Unit)? = null
+
+    private var ble: BleSetup? = null   // the Bluetooth connection to a box being given its Wi-Fi
+    private var bleStart: (() -> Unit)? = null      // what to do once Bluetooth may be used and is on
+    private var bleInstead: (() -> Unit)? = null    // what to do when it may not, or is off
+
+    private val askBluetooth = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { answers ->
+        if (answers.values.all { it }) bluetoothOn() else bleInstead?.invoke()
+    }
+    private val askBluetoothOn = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { bluetoothOn(asked = true) }
 
     private val askPlace = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) sharePlace() }
 
@@ -139,7 +148,7 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
 
     override fun onStart() {
         super.onStart()
-        if (box != null && link == null && !moving) open(box!!, via)
+        if (box != null && link == null && !moving && bleInstead == null) open(box!!, via)   // not while a box is being set up over Bluetooth
         // the pointer is on unless it was turned off the last time
         if (box != null && motion.available && settings.getBoolean("pointer", true)) setPointer(true)
     }
@@ -203,8 +212,81 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
         )
         val ssid = uri.getQueryParameter("s").orEmpty()
         val key = uri.getQueryParameter("k").orEmpty()
-        if (ssid.isEmpty() || key.isEmpty()) open(target) else joinSetup(target, ssid, key)
+        when {
+            ssid.isEmpty() || key.isEmpty() -> open(target)
+            BleSetup.possible(this) -> bluetoothSetup(target, ssid, key)
+            else -> joinSetup(target, ssid, key)
+        }
         return true
+    }
+
+    /**
+     * The box has no Wi-Fi: find it over Bluetooth and give it a network from here.
+     * If Bluetooth is not allowed, is off, or the box does not turn up, the phone
+     * joins the box's setup network instead.
+     */
+    private fun bluetoothSetup(target: Box, ssid: String, key: String) {
+        link?.stop()
+        link = null
+        ble?.stop()
+        ble = null
+        up = false
+        moving = false
+        box = target
+        boxName.text = target.name
+        bleInstead = { bleStart = null; bleInstead = null; joinSetup(target, ssid, key) }
+        bleStart = {
+            bleStart = null
+            showWait(R.string.setup_title, getString(R.string.setup_bluetooth))
+            ble = BleSetup(this, key, this).also { it.start() }
+        }
+        val needed = arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+        if (needed.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) bluetoothOn() else askBluetooth.launch(needed)
+    }
+
+    /** Bluetooth may be used. If it is switched off, the phone asks to switch it on, once. */
+    private fun bluetoothOn(asked: Boolean = false) {
+        val adapter = getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter
+        when {
+            adapter?.isEnabled == true -> bleStart?.invoke()
+            asked || adapter == null -> bleInstead?.invoke()
+            else -> askBluetoothOn.launch(Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE))
+        }
+    }
+
+    override fun onBleReady() {
+        wifiSheet()
+    }
+
+    override fun onBleLost() {
+        ble = null
+        wifiDialog?.dismiss()
+        if (box != null && link == null) bleInstead?.invoke()
+    }
+
+    override fun onBleMessage(m: JSONObject) {
+        when (m.optString("t")) {
+            "wifi" -> onWifi(m.optJSONObject("status") ?: JSONObject(), m.optJSONArray("networks") ?: JSONArray())
+            "wifi-joining" -> onWifiJoining(m.optString("ssid"), false)
+            "wifi-result" -> {
+                val target = box
+                val host = m.optJSONArray("addresses")?.optString(0).orEmpty()
+                if (!m.optBoolean("ok") || target == null) return onWifiResult(m.optBoolean("ok"), m.optString("error"))
+                // the box is on the network: the rest goes over Wi-Fi
+                ble?.stop()
+                ble = null
+                bleInstead = null
+                wifiDialog?.dismiss()
+                if (host.isNotEmpty()) open(target.copy(host = host, port = m.optInt("port", target.port)))
+                else { moving = true; showWait(R.string.setup_title, getString(R.string.setup_moving, m.optString("ssid"))); lookAfterSetup(0) }
+            }
+        }
+    }
+
+    private fun wifiAsk() { ble?.send(JSONObject().put("t", "wifi")) ?: link?.wifi() }
+
+    private fun wifiSend(ssid: String, password: String) {
+        ble?.send(JSONObject().put("t", "wifi-join").put("ssid", ssid).put("password", password)) ?: link?.wifiJoin(ssid, password)
     }
 
     /** The box has no Wi-Fi: join its setup network first, then talk to it there. */
@@ -248,6 +330,9 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
         setPointer(false)
         link?.stop()
         link = null
+        ble?.stop()
+        ble = null
+        bleInstead = null
         setupNet.leave()
         via = null
         moving = false
@@ -582,7 +667,7 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
             scroll.visibility = View.GONE
             joining = chosen
             line.text = getString(R.string.wifi_joining, chosen)
-            link?.wifiJoin(chosen, if (secure) word else "")
+            wifiSend(chosen, if (secure) word else "")
         }
         join.setOnClickListener { haptics.click(); send() }
         password.setOnEditorActionListener { _, _, _ -> send(); true }
@@ -621,11 +706,14 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
                     val notes = listOfNotNull(
                         if (net.optBoolean("current")) getString(R.string.wifi_current) else null,
                         if (!net.optBoolean("secure", true)) getString(R.string.wifi_open) else null,
-                        getString(R.string.percent, net.optInt("signal")),
                     )
                     text = notes.joinToString("  ·  ")
                     setTextColor(getColor(if (net.optBoolean("current")) R.color.elec else R.color.grey))
                     textSize = 13f
+                })
+                row.addView(ImageView(this).apply {
+                    setImageDrawable(SignalDrawable(net.optInt("signal"), getColor(if (net.optBoolean("current")) R.color.elec else R.color.paper)))
+                    layoutParams = LinearLayout.LayoutParams((24 * dp).toInt(), (20 * dp).toInt()).apply { marginStart = (12 * dp).toInt() }
                 })
                 row.setOnClickListener {
                     haptics.click()
@@ -642,7 +730,7 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
         }
 
         line.text = getString(R.string.wifi_looking)
-        link?.wifi()
+        wifiAsk()
 
         val dialog = android.app.Dialog(this, R.style.Sheet)
         dialog.setContentView(view)
@@ -652,7 +740,11 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
             setDimAmount(0.5f)
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
-        dialog.setOnDismissListener { wifiDialog = null; wifiShow = null; wifiSay = null }
+        dialog.setOnDismissListener {
+            wifiDialog = null; wifiShow = null; wifiSay = null
+            // closed while the box was being set up over Bluetooth: back to the start
+            if (ble != null) { ble?.stop(); ble = null; bleInstead = null; box = null; showPairing() }
+        }
         view.findViewById<View>(R.id.done).setOnClickListener { dialog.dismiss() }
         wifiDialog = dialog
         dialog.show()
@@ -693,7 +785,7 @@ class MainActivity : ComponentActivity(), BoxLink.Listener {
 
     override fun onWifiResult(ok: Boolean, error: String) {
         wifiSay?.invoke(if (ok) getString(R.string.wifi_done, joining) else getString(R.string.wifi_failed, error.ifBlank { getString(R.string.wait_title) }))
-        if (!ok) waitText.postDelayed({ if (wifiDialog != null) link?.wifi() }, 2500)
+        if (!ok) waitText.postDelayed({ if (wifiDialog != null) wifiAsk() }, 2500)
     }
 
     /** The box is not answering where it was. Routers hand out new addresses now and then, so it is looked for by its certificate. */

@@ -18,6 +18,7 @@
     <string name="wait_far">Cannot reach %1$s at %2$s. Check that the box is on and that this phone is on the same Wi-Fi as the box.</string>
     <string name="wait_search">Cannot reach %1$s where it was. Looking for it on this Wi-Fi.</string>
     <string name="setup_title">Setting up</string>
+    <string name="setup_bluetooth">Looking for the box over Bluetooth. Keep the phone near it.</string>
     <string name="setup_join">Joining the box\'s setup network. Say yes when the phone asks.</string>
     <string name="setup_refused">The phone did not join the box\'s setup network. Scan the code on the TV to try again.</string>
     <string name="setup_old">This phone cannot join the box by itself. In the phone\'s Wi-Fi settings, join %1$s with the password %2$s, then scan the code again.</string>

@@ -23,6 +23,7 @@ const { Media } = require('./media');
 const { Vpn } = require('./vpn');
 const { System } = require('./system');
 const { Wifi } = require('./wifi');
+const { BluetoothSetup } = require('./bluetooth');
 const { Browser, defaultProfile } = require('./browser');
 
 const args = process.argv.slice(2);
@@ -241,6 +242,7 @@ const media = new Media({ extra: opt('media', process.env.TVBOX_MEDIA || ''), fa
 const vpn = new Vpn(LOCAL);
 const system = new System({ root: ROOT, real: process.platform === 'linux' && flag('kiosk') });
 const wifi = new Wifi({ real: process.platform === 'linux' && flag('kiosk') });
+const bluetooth = new BluetoothSetup({ real: wifi.real });
 
 // How the home screen looks. Changed from the phone, kept between restarts.
 const settingsFile = path.join(LOCAL, 'settings.json');
@@ -248,9 +250,10 @@ const CHOICES = {
   layout: ['tiles', 'compact', 'list'],
   background: ['grid', 'plain', 'black', 'aurora'],
   branding: [true, false], clock: [true, false], weather: [true, false],
+  pairing: [true, false],       // go back to the pairing screen when no phone is connected
   screensaver: [0, 2, 5, 15],   // minutes without a touch before it starts; 0 is never
 };
-const settings = { layout: 'tiles', background: 'grid', branding: true, clock: true, weather: true, screensaver: 5 };
+const settings = { layout: 'tiles', background: 'grid', branding: true, clock: true, weather: true, screensaver: 5, pairing: true };
 try {
   const saved = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
   for (const key of Object.keys(CHOICES)) if (CHOICES[key].includes(saved[key])) settings[key] = saved[key];
@@ -304,6 +307,7 @@ async function setupDo(m) {
     case 'vpn-place': await vpn.place(m.place); break;
     case 'vpn': await vpn.set(!!m.on); break;
     case 'wifi-setup': await enterSetup(); break;
+    case 'wifi-forget': await wifi.forget(); known = false; await enterSetup(); break;
   }
   return setupInfo();
 }
@@ -426,13 +430,31 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const started = Date.now();
 let setupSince = 0;
 let watching = false;
+let known = null;   // does the box remember a Wi-Fi network from before
 
-// The setup network goes up when the box has no network of its own. A phone that
-// scans the code on the TV joins it and tells the box which Wi-Fi to use.
+// Setup starts when the box has no network of its own. A phone that scans the
+// code on the TV tells the box which Wi-Fi to use: over Bluetooth, or by joining
+// the small network the box puts up for phones that cannot do that.
 async function enterSetup() {
   const up = await wifi.startSetup();
-  if (up) setupSince = Date.now();
+  if (up) {
+    setupSince = Date.now();
+    bluetooth.start(up.key, overBluetooth);
+    // the network the phones were on is gone, and the code to set up with is on the home screen
+    for (const c of [...clients]) if (c.remote) { c.ws.terminate(); leave(c); }
+    if (state.app !== null) await screenApi.home().catch(() => {});
+  }
   return !!up;
+}
+
+// The messages a phone sends over Bluetooth are the Wi-Fi ones of the remote.
+async function overBluetooth(m, reply) {
+  if (m.t === 'wifi') return reply({ t: 'wifi', status: wifi.view(), networks: (await wifi.scan()).slice(0, 16) });
+  if (m.t !== 'wifi-join' || typeof m.ssid !== 'string') return;
+  reply({ t: 'wifi-joining', ssid: m.ssid, away: false });
+  const r = await wifi.join(m.ssid, typeof m.password === 'string' ? m.password : '');
+  if (!r.ok) setupSince = Date.now();
+  reply({ t: 'wifi-result', ok: r.ok, error: r.error || '', ssid: m.ssid, addresses: r.ok ? addresses() : [], port: LAN_PORT });
 }
 
 async function watchNetwork() {
@@ -441,8 +463,11 @@ async function watchNetwork() {
   try {
     const now = await wifi.status();
     if (!now.real) return;
-    if (!now.on && !wifi.setup && Date.now() - started > 25000) await enterSetup();
-    else if (wifi.setup && Date.now() - setupSince > 4 * 60 * 1000 && ![...clients].some((c) => c.ok && c.remote)) {
+    // a box that knows a network gets time to find it; a new one goes straight to setup
+    if (known === null) known = await wifi.known();
+    if (!now.on && !wifi.setup && Date.now() - started > (known ? 25000 : 3000)) await enterSetup();
+    else if (!wifi.setup && bluetooth.on && Date.now() - bluetooth.used > 15000) bluetooth.stop();
+    else if (wifi.setup && Date.now() - setupSince > 4 * 60 * 1000 && Date.now() - bluetooth.used > 60000 && ![...clients].some((c) => c.ok && c.remote)) {
       // nobody came: step aside for a moment so a network the box already knows can be joined again
       const again = wifi.setup;
       await wifi.stopSetup();
@@ -529,13 +554,40 @@ const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
 function upgrade(req, socket, head) {
   if (new URL(req.url, 'http://x').pathname !== '/ws') return socket.destroy();
   wss.handleUpgrade(req, socket, head, (ws) => {
-    const c = { ws, ok: isLocal(req), remote: !isLocal(req) };
+    const c = { ws, ok: isLocal(req), remote: !isLocal(req), heard: Date.now() };
     clients.add(c);
+    ws.on('pong', () => { c.heard = Date.now(); });
+    ws.on('ping', () => { c.heard = Date.now(); });
     // one bad message must not stop the box
-    ws.on('message', (raw) => { try { onMessage(c, raw); } catch (e) { console.error('Message dropped: ' + e.message); } });
+    ws.on('message', (raw) => { c.heard = Date.now(); try { onMessage(c, raw); } catch (e) { console.error('Message dropped: ' + e.message); } });
     ws.on('close', () => leave(c));
     ws.on('error', () => leave(c));
   });
+}
+
+// A phone that walks out of range, or a network that goes away, does not say
+// goodbye. Every phone is asked for a sign of life now and then, and one that
+// has been quiet for half a minute is taken as gone.
+function checkPhones() {
+  for (const c of [...clients]) {
+    if (!c.remote) continue;
+    if (Date.now() - c.heard > 30000) { c.ws.terminate(); leave(c); }
+    else if (c.ws.readyState === 1) c.ws.ping();
+  }
+}
+
+// With no phone connected nobody can steer the box, so it goes back to the home
+// screen, which shows the code to pair with. It waits a minute, and leaves a film
+// or music that is playing alone: a phone drops its connection when its own
+// screen goes dark. Switched off under Phones in the setup menu.
+let alone = 0;
+async function backToPairing() {
+  if ([...clients].some((c) => c.ok && c.remote)) { alone = 0; return; }
+  if (!alone) alone = Date.now();
+  if (!settings.pairing || asleep || state.app === null || Date.now() - alone < 60000) return;
+  const playing = await browser.evaluate("[...document.querySelectorAll('video,audio')].some((m) => !m.paused && !m.ended && m.readyState > 2)").catch(() => false);
+  if (playing) { alone = Date.now(); return; }
+  await screenApi.home().catch(() => {});
 }
 
 // A certificate the box makes for itself, so the phone's browser will hand over
@@ -614,10 +666,12 @@ async function main() {
   if (flag('wifi-setup')) await enterSetup();   // to look at the setup screen without pulling the network
   watchNetwork();
   setInterval(watchNetwork, 5000).unref();
+  setInterval(checkPhones, 10000).unref();
+  setInterval(() => backToPairing().catch((e) => console.error('Back to pairing failed: ' + e.message)), 10000).unref();
   console.log('Home screen is up. Phone on USB: run "npm run phone".');
 }
 
-const stop = () => { browser.close(); wifi.stopSetup().finally(() => process.exit(0)); };
+const stop = () => { browser.close(); bluetooth.stop(); wifi.stopSetup().finally(() => process.exit(0)); };
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);
 main().catch((e) => { console.error(e.message); browser.close(); process.exit(1); });

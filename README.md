@@ -147,12 +147,20 @@ network.
 listed, strongest first. Choose one and type its password. If it does not work,
 the box goes back to the network it had.
 
-**A box with no Wi-Fi.** When the box has found no network 25 seconds after
-starting, it puts up a small Wi-Fi network of its own, named `FSP-TV-Box-` and
-four digits, and the TV shows a code. Scanning the code with the app does the
-rest: the phone joins that network for a moment (it asks first), pairs, and
-shows the list of networks. Once a network is chosen the box joins it and takes
-its own network down, and the app finds the box again on the home Wi-Fi.
+**A box with no Wi-Fi.** A box that remembers no network goes into setup as
+soon as it has started; one that does gives its network 25 seconds first. The TV
+shows a code. Scanning it with the app does the rest:
+
+- On Android 12 and newer the app finds the box over Bluetooth and shows the
+  networks the box can see. Choose one, type its password, and the box joins it
+  and tells the app where to find it. The phone stays on its own Wi-Fi the whole
+  time. Nothing is paired in the phone's Bluetooth settings: the code on the TV
+  carries a key, and what is sent is encrypted with it.
+- If Bluetooth is off, not allowed, or the box does not turn up, the app uses
+  the box's setup network instead. The box puts up a small Wi-Fi network of its
+  own, named `FSP-TV-Box-` and four digits. The phone joins it for a moment (it
+  asks first), pairs, and shows the same list. Once a network is chosen the box
+  takes its own network down, and the app finds the box again on the home Wi-Fi.
 
 - Only the app's own connection goes over the setup network. The rest of the
   phone stays on the network it had.
@@ -160,10 +168,20 @@ its own network down, and the app finds the box again on the home Wi-Fi.
   network it already knows can be joined again. A router that was only slow to
   start is picked up this way.
 - The same setup can be started by hand from the setup menu, Network, **Set up
-  Wi-Fi again**.
-- This uses NetworkManager (`nmcli`), which Raspberry Pi OS has. On a PC the
+  Wi-Fi again**. **Forget Wi-Fi**, next to it, also makes the box forget the
+  networks it remembers, so it stays in setup after a restart.
+- This uses NetworkManager (`nmcli`) and, for Bluetooth, BlueZ with
+  `python3-dbus` and `python3-gi` (`box/linux/bluetooth.py`). Raspberry Pi OS
+  has them. On a PC the
   simulation only pretends: `node box/server.js --window 1920x1080 --lan
   --wifi-setup` shows the setup screen without touching the network.
+
+**When no phone is connected.** A phone that has gone quiet for half a minute
+is taken as gone. After a minute with no phone the box goes back to the home
+screen, which then shows the code to pair with; a film or music that is playing
+is left alone, since a phone drops its connection when its own screen goes dark.
+When the network itself goes, the box returns there straight away. The setup
+menu has a switch for this under Phones, **Back to pairing**.
 
 **When the address changes.** Routers hand out new addresses now and then. When
 the app cannot reach the box where it was, it looks through the addresses next

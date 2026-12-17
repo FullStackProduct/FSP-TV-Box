@@ -201,21 +201,36 @@ footer { display: flex; justify-content: space-between; align-items: center; }
 .wait {
   position: fixed; inset: 0; z-index: 6;
   background: var(--backdrop);
-  display: grid; grid-template-columns: 2fr 3fr; align-items: center;
-  padding: 3.4vw 5vw;
+  display: grid; grid-template-columns: 2fr 3fr; align-items: center; gap: 3vw;
+  padding: 3.4vw 6vw 3.4vw 5vw;
 }
 .wait[hidden] { display: none; }
 .wait-brand { display: flex; flex-direction: column; align-items: flex-start; padding-left: 4vw; }
 .wait-name { font-family: Archivo, sans-serif; font-weight: 900; font-size: 3vw; letter-spacing: -0.02em; margin: 2.4vw 0 0.6vw; }
-.wait-pair { border-left: 0.1vw solid var(--line); padding-left: 5vw; }
-.wait-pair h2 { font-family: Archivo, sans-serif; font-weight: 900; font-size: 3.2vw; letter-spacing: -0.02em; margin: 0.8vw 0 2.6vw; }
+/* the code and what to do with it sit on a card that floats above the backdrop */
+.wait-pair {
+  position: relative;
+  padding: 3vw 3.4vw 2.8vw;
+  border: 0.1vw solid var(--line); border-radius: 1.4vw;
+  background: linear-gradient(155deg, rgba(47, 57, 88, 0.92), rgba(27, 34, 54, 0.96) 55%, rgba(20, 26, 43, 0.98));
+  box-shadow: 0 0.1vw 0 rgba(255, 255, 255, 0.07) inset, 0 0.5vw 1vw rgba(0, 0, 0, 0.35), 0 2.6vw 5vw rgba(0, 0, 0, 0.55), 0 0 9vw rgba(20, 200, 160, 0.07);
+}
+.wait-pair::before {   /* a line of light along the top edge */
+  content: ""; position: absolute; left: 1.4vw; right: 1.4vw; top: 0; height: 0.1vw;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+}
+.wait-pair h2 { font-family: Archivo, sans-serif; font-weight: 900; font-size: 3.2vw; letter-spacing: -0.02em; margin: 0.8vw 0 2.4vw; }
 .wait-row { display: flex; align-items: center; gap: 3vw; }
-.wait-row img { width: 15vw; height: 15vw; border-radius: 0.5vw; display: block; flex: none; box-shadow: 0 1.2vw 2.4vw rgba(0, 0, 0, 0.5); }
+.wait-row img {
+  width: 15vw; height: 15vw; display: block; flex: none;
+  padding: 0.7vw; background: #fff; border-radius: 0.9vw;
+  box-shadow: 0 0.3vw 0.6vw rgba(0, 0, 0, 0.4), 0 1.6vw 3vw rgba(0, 0, 0, 0.55);
+}
 .wait ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1.5vw; }
 .wait li { display: flex; align-items: baseline; gap: 1.2vw; font-size: 1.35vw; line-height: 1.35; color: var(--grey); }
 .wait li i { font-style: normal; color: var(--elec); flex: none; }
 .wait li b { color: var(--paper); font-weight: 600; }
-.by-hand { font-family: "DM Mono", Consolas, monospace; color: var(--grey); font-size: 0.95vw; margin-top: 2.4vw; }
+.by-hand { font-family: "DM Mono", Consolas, monospace; color: var(--grey); font-size: 0.95vw; margin-top: 2.2vw; padding-top: 1.4vw; border-top: 0.1vw solid var(--line); }
 .by-hand em { font-style: normal; color: var(--spark); letter-spacing: 0.12em; }
 
 /* the mark moves a little while it waits: it floats, the gear turns, the trace and the prompt tick */

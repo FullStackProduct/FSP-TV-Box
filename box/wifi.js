@@ -136,6 +136,24 @@ class Wifi {
     }
   }
 
+  // does the box remember a Wi-Fi network from before
+  async known() {
+    if (!this.real) return true;
+    const r = await run(['-t', '-e', 'no', '-f', 'TYPE,NAME', 'connection', 'show']);
+    return r.out.split('\n').some((l) => l.startsWith('802-11-wireless:') && fields(l, 2)[1] !== SETUP_PROFILE);
+  }
+
+  // Forgets every Wi-Fi network the box remembers. It is then without a network
+  // until a phone gives it one, also after a restart.
+  async forget() {
+    if (!this.real) return;
+    const r = await run(['-t', '-e', 'no', '-f', 'TYPE,NAME', 'connection', 'show']);
+    for (const line of r.out.split('\n').filter((l) => l.startsWith('802-11-wireless:'))) {
+      const name = fields(line, 2)[1];
+      if (name !== SETUP_PROFILE) await run(['connection', 'delete', 'id', name]);
+    }
+  }
+
   async active() {
     const r = await run(['-t', '-e', 'no', '-f', 'TYPE,NAME', 'connection', 'show', '--active']);
     const line = r.out.split('\n').find((l) => l.startsWith('802-11-wireless:'));
@@ -147,7 +165,7 @@ class Wifi {
   // tell the box which real network to use. Its name and password go in the code on the TV.
   async startSetup(again) {
     if (this.setup) return this.setup;
-    const id = { ssid: again ? again.ssid : 'FSP-TV-Box-' + crypto.randomInt(1000, 10000), key: again ? again.key : crypto.randomBytes(6).toString('hex') };
+    const id = { ssid: again ? again.ssid : 'FSP-TV-Box-' + crypto.randomInt(1000, 10000), key: again ? again.key : crypto.randomBytes(10).toString('hex') };
     if (this.real) {
       if (!again) await this.scan();   // while the radio can still look around
       await run(['connection', 'delete', 'id', SETUP_PROFILE]);

@@ -82,6 +82,7 @@ const PARTS = [
     i.network.lan ? null : words('The box was started without --lan, so it only listens to itself.'),
     words('To change Wi-Fi, open the menu in the phone app and choose Wi-Fi.'),
     i.network.wifi.setup ? null : act('Set up Wi-Fi again', 'Leaves this network and shows a code to scan', () => change({ what: 'wifi-setup' }), true),
+    i.network.wifi.wired ? null : act('Forget Wi-Fi', 'Forgets every network the box remembers and shows a code to scan', () => change({ what: 'wifi-forget' }), true),
     i.network.wifi.real ? null : words('This is the simulation, so the network of this computer is not touched.'),
   ] },
   { name: 'VPN', icon: 'shield', rows: (i) => {
@@ -108,6 +109,8 @@ const PARTS = [
       fact('Paired', p.paired === 1 ? '1 phone' : p.paired + ' phones'),
       fact('Connected now', String(p.here)),
       p.lan ? { kind: 'pair', code: p.code } : words('Phones can only pair when the box is started with --lan.'),
+      flip('Back to pairing', i.settings.pairing, () => change({ what: 'set', key: 'pairing', value: !i.settings.pairing })),
+      words('With no phone connected for a minute the box returns to the pairing screen. A film or music that is playing is left alone.'),
       act('Forget every phone', '', () => change({ what: 'forget' }), true),
       words('After that each phone has to scan the code again.'),
     ];

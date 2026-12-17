@@ -61,6 +61,7 @@ class Browser {
     set(['brave', 'p3a', 'enabled'], false);
     set(['brave', 'wallet', 'show_wallet_icon_on_toolbar'], false);
     set(['brave', 'rewards', 'show_brave_rewards_button_in_location_bar'], false);
+    set(['brave', 'web_view_rounded_corners'], false);   // no frame around the page
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify(prefs));
 
@@ -114,7 +115,7 @@ class Browser {
       '--deny-permission-prompts',
       '--hide-crash-restore-bubble',
       '--disable-search-engine-choice-screen',
-      '--disable-features=Translate,TranslateUI,PasswordLeakDetection,AutofillServerCommunication,MediaRouter,GlobalMediaControls,BraveRewards,BraveWallet',
+      '--disable-features=Translate,TranslateUI,PasswordLeakDetection,AutofillServerCommunication,MediaRouter,GlobalMediaControls,BraveRewards,BraveWallet,BraveWebViewRoundedCorners',
       '--password-store=basic',   // or Linux asks for a keyring password over the home screen
     ];
     if (kiosk) args.push('--kiosk', 'about:blank');

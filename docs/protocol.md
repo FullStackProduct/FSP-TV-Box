@@ -62,3 +62,28 @@ window.__tvboxInput({ player: 2, type: 'click' })
 
 so the game can give each player something of their own to move. `box/apps/games/game.js`
 wraps this as `onGuest(fn)`.
+
+## Setting up over Bluetooth
+
+A box with no network can also be reached over Bluetooth, so the phone does not
+have to leave its own Wi-Fi. The box offers one service while it is in setup:
+
+| | UUID |
+| --- | --- |
+| Service | `8f7e0001-3c5a-4d10-9b6e-5f53502d5456` |
+| The phone writes here | `8f7e0002-3c5a-4d10-9b6e-5f53502d5456` |
+| The phone is told here (notify) | `8f7e0003-3c5a-4d10-9b6e-5f53502d5456` |
+
+The messages are `wifi` and `wifi-join` from above, answered with `wifi`,
+`wifi-joining` and `wifi-result`. Over Bluetooth a good `wifi-result` also has
+`addresses` and `port`: where the phone finds the box on the network it has just
+joined.
+
+Each message is JSON, encrypted with AES-256-GCM. The key is the SHA-256 of the
+text `fsp-tv-box setup ` followed by the setup key (`k` in the code on the TV).
+What is sent is 12 random bytes, the encrypted text, then the 16 byte tag. The
+word `phone` or `box`, for the side that sent it, is given as additional data.
+
+A message is sent in pieces that fit a Bluetooth packet. The first byte of each
+piece is 2 for the first piece, 1 for the last, 3 when the message is one piece
+and 0 for the pieces between.
