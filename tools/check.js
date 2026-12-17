@@ -53,6 +53,15 @@ ws.addEventListener('open', async () => {
   send({ t: 'link-remove', id: made.id });
   await until('removes it again, and took nothing that is not a web page', () => shortcuts.links.length === had);
 
+  // a new order for the apps, and back
+  const first = shortcuts.apps.map((a) => a.id);
+  send({ t: 'order', what: 'apps', ids: [...first].reverse() });
+  await until('puts the apps in a new order', () => shortcuts.apps[0].id === first[first.length - 1]);
+  const laid = await (await fetch('http://127.0.0.1:' + PORT + '/api/apps')).json();
+  await until('the home screen follows it', () => laid[0].id === first[first.length - 1]);
+  send({ t: 'order', what: 'apps', ids: first });
+  await until('and back again', () => shortcuts.apps[0].id === first[0]);
+
   // hiding a game and an app, and showing them again
   const game = shortcuts.games[0].page, app = shortcuts.apps[0].id;
   send({ t: 'hide', app: 'games', page: game, hidden: true });

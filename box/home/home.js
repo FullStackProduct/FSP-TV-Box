@@ -345,8 +345,8 @@ async function info() {
     document.getElementById('name').textContent = i.name;
     look(i.settings);
     showLinks(i.links);
-    // an app was hidden or shown again from the phone: lay the tiles out again
-    const put = (i.hidden || []).join();
+    // an app was hidden, shown again or moved from the phone: lay the tiles out again
+    const put = (i.hidden || []).join() + '|' + ((i.order || {}).apps || []).join();
     if (hiddenShown !== null && put !== hiddenShown) load();
     hiddenShown = put;
     // with no real TV to switch off, the screen goes dark instead

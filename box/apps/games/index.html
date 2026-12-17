@@ -64,6 +64,11 @@ fetch('/api/info').then((r) => r.json()).then((i) => {
   const put = i.hidden || [];
   for (const g of games) if (put.includes('games/' + g.dataset.go)) g.remove();
   games = games.filter((g) => g.isConnected);
+  // and they come in the order chosen on the phone
+  const ids = (i.order || {}).games || [];
+  const at = (g) => { const n = ids.indexOf(g.dataset.go); return n < 0 ? ids.length : n; };
+  games = games.map((g, n) => [g, at(g), n]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((x) => x[0]);
+  document.getElementById('games').append(...games);
   document.getElementById('count').textContent = 'Games / ' + String(games.length).padStart(2, '0');
   if (!games.includes(document.activeElement) && games[0]) games[0].focus();
 }).catch(() => {});

@@ -59,6 +59,10 @@ class BoxLink(private var box: Box, private val listener: Listener, private val 
         fun onShortcuts(apps: JSONArray, games: JSONArray, links: JSONArray)
         /** The box did not take the web address it was given. */
         fun onLinkRefused()
+        /** Whether there is a film or song on the TV that can be wound back and forward. */
+        fun onMedia(there: Boolean)
+        /** Where the film is after this phone wound it, and how long it is, in seconds. */
+        fun onSeek(at: Int, of: Int)
     }
 
     /** True when the box has no Wi-Fi yet and is waiting to be given one. */
@@ -172,7 +176,8 @@ class BoxLink(private var box: Box, private val listener: Listener, private val 
                 listener.onUp()
             }
             "denied" -> { stop(); listener.onDenied() }
-            "state" -> listener.onState(if (m.isNull("app")) null else m.optString("app"), m.optBoolean("typing"), m.optString("tv", "on") != "off", m.optBoolean("asleep"))
+            "seek" -> listener.onSeek(m.optInt("at"), m.optInt("of"))
+            "state" -> { listener.onMedia(m.optBoolean("media")); listener.onState(if (m.isNull("app")) null else m.optString("app"), m.optBoolean("typing"), m.optString("tv", "on") != "off", m.optBoolean("asleep")) }
             "wifi" -> listener.onWifi(m.optJSONObject("status") ?: JSONObject(), m.optJSONArray("networks") ?: JSONArray())
             "wifi-joining" -> listener.onWifiJoining(m.optString("ssid"), m.optBoolean("away"))
             "wifi-result" -> listener.onWifiResult(m.optBoolean("ok"), m.optString("error"))
@@ -196,9 +201,12 @@ class BoxLink(private var box: Box, private val listener: Listener, private val 
     fun shortcuts() = say("shortcuts")
     fun linkAdd(name: String, url: String) = send(JSONObject().put("t", "link-add").put("name", name).put("url", url))
     fun linkRemove(id: String) = send(JSONObject().put("t", "link-remove").put("id", id))
+    /** A new order for the apps, the games or the links: their ids, pages for the games. */
+    fun order(what: String, ids: List<String>) = send(JSONObject().put("t", "order").put("what", what).put("ids", JSONArray(ids)))
     /** Hide an app, or one game when page is given, from the TV and from every phone. */
     fun hide(app: String, page: String, hidden: Boolean) = send(JSONObject().put("t", "hide").put("app", app).put("page", page).put("hidden", hidden))
     fun open(app: String, page: String = "") = send(JSONObject().put("t", "open").put("app", app).put("page", page))
+    fun seek(seconds: Float) = send(JSONObject().put("t", "seek").put("by", Math.round(seconds * 10) / 10.0))
     fun volumeBy(step: Int) = send(JSONObject().put("t", "volume").put("by", step))
     fun volumeTo(level: Int) = send(JSONObject().put("t", "volume").put("level", level))
     fun mute() = send(JSONObject().put("t", "volume").put("mute", "toggle"))

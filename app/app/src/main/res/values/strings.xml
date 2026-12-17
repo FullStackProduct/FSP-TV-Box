@@ -77,6 +77,8 @@
     <string name="type_here">Type here</string>
     <string name="forget">Forget this box</string>
     <string name="pad">Control pad</string>
+    <string name="pad_hint_wind">Circle around OK to wind the video</string>
+    <string name="pad_wind">Winding</string>
     <string name="pad_hint">Tap to move  ·  swipe to scroll  ·  hold for back</string>
     <string name="pointer_settings">Pointer settings</string>
     <string name="speed">Speed</string>

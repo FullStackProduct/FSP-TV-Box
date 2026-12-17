@@ -102,6 +102,9 @@ The remote is one big square pad, made to be used without looking down:
 - Swipe to scroll. On the home screen and in apps steered with arrows, a swipe
   moves the selection instead.
 - Hold a finger still for back.
+- While a film or a song is on, circle a finger around OK and the pad turns
+  into a dial that winds it forward or back. Slow circles move a second or so
+  at each click, fast ones move minutes.
 - **Pointer** turns the phone into a pointer you aim by moving it. While it is
   on, OK clicks where the pointer is. Its speed, and how much hand shake
   is ignored, are set under the three dots.
@@ -118,6 +121,8 @@ The remote is one big square pad, made to be used without looking down:
   **Add** saves one on the box, so it shows on every phone and as a button
   under the apps on the TV. They can also be added and removed on the TV,
   under Setup, Shortcuts.
+- Hold a tile in the pane and drag it onto another to move it there. The new
+  order is kept on the box, so the TV and every phone show it.
 - The eye at the top of the pane turns the tiles into switches. Tap an app or a
   game to hide it from the TV and the phones, tap it again to bring it back,
   or tap one of your shortcuts to remove it.

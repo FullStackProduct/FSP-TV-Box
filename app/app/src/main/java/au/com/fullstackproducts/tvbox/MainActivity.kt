@@ -63,6 +63,8 @@ class MainActivity : ComponentActivity(), BoxLink.Listener, BleSetup.Listener {
     private lateinit var volumeLevel: TextView
     private lateinit var quick: LinearLayout
     private var nowApp: String? = null   // what the TV is showing: an app's id, link, or nothing for the home screen
+    private var windOwed = 0f           // seconds the dial has turned that are not sent yet
+    private var windSent = 0L
     private var volumeSent = 0L         // when this phone last sent a level from its slider
     private var sliding = false         // a finger is on the volume bar
     private var boxApps = JSONArray()   // what the box offers, as it last told us
@@ -116,6 +118,7 @@ class MainActivity : ComponentActivity(), BoxLink.Listener, BleSetup.Listener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        if (savedInstanceState == null) writeName() else findViewById<View>(R.id.intro).visibility = View.GONE
 
         pairScreen = findViewById(R.id.pairScreen)
         remoteScreen = findViewById(R.id.remoteScreen)
@@ -361,6 +364,29 @@ class MainActivity : ComponentActivity(), BoxLink.Listener, BleSetup.Listener {
     }
 
     /** One of three screens shows: pairing, waiting for a paired box, or the remote. */
+    /**
+     * The opening: the name writes itself out under the mark, one letter at a time behind
+     * an orange cursor, as in the brand's own titles, and then the app is there. The
+     * letters still to come are in place already but cannot be seen, so nothing shifts
+     * while it is written. It takes about a second and happens once, when the app starts.
+     */
+    private fun writeName() {
+        val intro = findViewById<View>(R.id.intro)
+        val line = findViewById<TextView>(R.id.introName)
+        val name = getString(R.string.brand)
+        fun write(n: Int) {
+            val text = android.text.SpannableString(name)
+            if (n < name.length) {
+                text.setSpan(android.text.style.ForegroundColorSpan(0), n, name.length, 0)
+                text.setSpan(android.text.style.BackgroundColorSpan(getColor(R.color.mech)), n, n + 1, 0)   // the cursor
+            }
+            line.text = text
+        }
+        write(0)
+        for (n in 1..name.length) line.postDelayed({ write(n) }, 120L + n * 28L)
+        intro.animate().alpha(0f).setStartDelay(120L + name.length * 28L + 320L).setDuration(220).withEndAction { intro.visibility = View.GONE }.start()
+    }
+
     private fun showOnly(screen: View) {
         for (v in arrayOf(pairScreen, waitScreen, remoteScreen)) v.visibility = if (v === screen) View.VISIBLE else View.GONE
         if (screen === remoteScreen) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -419,6 +445,13 @@ class MainActivity : ComponentActivity(), BoxLink.Listener, BleSetup.Listener {
         }
         pad.onScroll = { dx, dy -> link?.scroll(dx, dy) }
         pad.onBack = { link?.back() }
+        // the dial: what it has turned since the last send goes out a few times a second
+        pad.onWind = { seconds ->
+            windOwed += seconds
+            val now = android.os.SystemClock.uptimeMillis()
+            if (now - windSent > 80) { windSent = now; link?.seek(windOwed); windOwed = 0f }
+        }
+        pad.onWindEnd = { if (windOwed != 0f) { link?.seek(windOwed); windOwed = 0f } }
         pad.tray = findViewById(R.id.tray)
         pad.trayAbove = settings.getBoolean("trayAbove", false)
         pad.position = settings.getFloat("padPosition", 1f)
@@ -864,6 +897,13 @@ class MainActivity : ComponentActivity(), BoxLink.Listener, BleSetup.Listener {
         appsFill?.invoke()   // the pane is open: draw it again
     }
 
+    override fun onMedia(there: Boolean) { pad.windReady = there }
+
+    override fun onSeek(at: Int, of: Int) {
+        val clock = { s: Int -> if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60) }
+        pad.showWound(clock(at), clock(of), if (of > 0) at.toFloat() / of else 0f)
+    }
+
     override fun onLinkRefused() {
         Toast.makeText(this, R.string.link_refused, Toast.LENGTH_SHORT).show()
     }
@@ -920,6 +960,34 @@ class MainActivity : ComponentActivity(), BoxLink.Listener, BleSetup.Listener {
             isAllCaps = true
             setPadding((4 * dp).toInt(), (8 * dp).toInt(), 0, (10 * dp).toInt())
         })
+        // Hold a tile and drag it onto another of its kind to put it there. The box keeps
+        // the order, so what is moved here moves on the TV and on every other phone.
+        class Carried(val what: String, val id: String)
+        fun movable(tile: View, what: String, id: String, ids: () -> List<String>) {
+            tile.setOnLongClickListener {
+                haptics.heavy()
+                tile.startDragAndDrop(null, View.DragShadowBuilder(tile), Carried(what, id), 0)
+                true
+            }
+            tile.setOnDragListener { _, e ->
+                val held = e.localState as? Carried
+                if (held == null || held.what != what) return@setOnDragListener false
+                when (e.action) {
+                    android.view.DragEvent.ACTION_DRAG_STARTED -> if (held.id == id) tile.alpha = 0.3f
+                    android.view.DragEvent.ACTION_DRAG_ENTERED -> if (held.id != id) { tile.setBackgroundResource(R.drawable.quick_on); haptics.tick() }
+                    android.view.DragEvent.ACTION_DRAG_EXITED -> tile.setBackgroundResource(R.drawable.key)
+                    android.view.DragEvent.ACTION_DROP -> if (held.id != id) {
+                        // it takes the place of the one it was dropped on, and the rest move along
+                        val now = ids().toMutableList()
+                        val from = now.indexOf(held.id)
+                        val to = now.indexOf(id)
+                        if (from >= 0 && to >= 0) { now.removeAt(from); now.add(to, held.id); haptics.click(); link?.order(what, now) }
+                    }
+                    android.view.DragEvent.ACTION_DRAG_ENDED -> appsFill?.invoke()
+                }
+                true
+            }
+        }
         // badge: a small picture in the tile's corner, 0 for none
         fun tile(name: String, line: String, art: android.graphics.Bitmap?, badge: Int, faded: Boolean, tap: () -> Unit): View {
             val tile = LinearLayout(this).apply {
@@ -987,7 +1055,7 @@ class MainActivity : ComponentActivity(), BoxLink.Listener, BleSetup.Listener {
                 return
             }
             // an app or a game: opens it, or while choosing, hides it or shows it again
-            fun known(items: JSONArray, key: (JSONObject) -> Pair<String, String>) = each(items)
+            fun known(what: String, items: JSONArray, key: (JSONObject) -> Pair<String, String>) = each(items)
                 .filter { editing || !it.optBoolean("hidden") }
                 .map { item ->
                     val (app, page) = key(item)
@@ -995,18 +1063,18 @@ class MainActivity : ComponentActivity(), BoxLink.Listener, BleSetup.Listener {
                     tile(item.optString("name"), item.optString("note"), picture(item.optString("svg"), item.optString("name"), item.optString("colour"), art),
                         if (!editing) 0 else if (away) R.drawable.ic_eye_off else R.drawable.ic_eye, away) {
                         if (editing) link?.hide(app, page, !away) else { link?.open(app, page); dialog.dismiss() }
-                    }
+                    }.also { movable(it, what, page.ifEmpty { app }) { each(items).map { one -> key(one).let { k -> k.second.ifEmpty { k.first } } } } }
                 }
-            val apps = known(boxApps) { Pair(it.optString("id"), "") }
+            val apps = known("apps", boxApps) { Pair(it.optString("id"), "") }
             if (apps.isNotEmpty()) { heading(R.string.apps_title); rows(apps) }
-            val games = known(boxGames) { Pair("games", it.optString("page")) }
+            val games = known("games", boxGames) { Pair("games", it.optString("page")) }
             if (games.isNotEmpty()) { heading(R.string.games_title); rows(games) }
 
             heading(R.string.links_title)
             val own = each(boxLinks).map { item ->
                 tile(item.optString("name"), item.optString("note"), picture("", item.optString("name"), item.optString("colour"), art), if (editing) R.drawable.ic_close else 0, false) {
                     if (editing) link?.linkRemove(item.optString("id")) else { link?.open("link", item.optString("id")); dialog.dismiss() }
-                }
+                }.also { movable(it, "links", item.optString("id")) { each(boxLinks).map { one -> one.optString("id") } } }
             }
             rows(own + tile(getString(R.string.link_add), getString(R.string.link_add_note), null, 0, false) { linkSheet() })
         }

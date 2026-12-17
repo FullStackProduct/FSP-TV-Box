@@ -32,6 +32,7 @@
                     android:src="@drawable/mark" />
 
                 <TextView
+                    android:id="@+id/pairBrand"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="12dp"
@@ -176,6 +177,7 @@
             android:src="@drawable/mark" />
 
         <TextView
+            android:id="@+id/waitBrand"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="22dp"
@@ -450,4 +452,33 @@
                 android:contentDescription="@string/pad" />
         </FrameLayout>
     </LinearLayout>
+
+    <!-- The opening: the mark where the system showed it while the app loaded, and the name written out under it. -->
+    <FrameLayout
+        android:id="@+id/intro"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/ink_deep"
+        android:clickable="true">
+
+        <ImageView
+            android:layout_width="102dp"
+            android:layout_height="126dp"
+            android:layout_gravity="center"
+            android:layout_marginStart="8dp"
+            android:layout_marginTop="18dp"
+            android:contentDescription="@null"
+            android:src="@drawable/mark" />
+
+        <TextView
+            android:id="@+id/introName"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:layout_marginTop="122dp"
+            android:fontFamily="sans-serif-black"
+            android:text="@string/brand"
+            android:textColor="@color/paper"
+            android:textSize="24sp" />
+    </FrameLayout>
 </FrameLayout>

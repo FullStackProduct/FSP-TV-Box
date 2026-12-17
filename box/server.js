@@ -44,7 +44,10 @@ const APPS = JSON.parse(fs.readFileSync(path.join(__dirname, 'apps.json'), 'utf8
 APPS.push({ id: 'setup', name: 'Setup', url: '/apps/setup/', input: 'arrows', hidden: true });
 // apps and games somebody chose to hide from the phone: an app's id, or games/ and the game's page
 const put = new Set();
-const tiles = (all) => APPS.filter((a) => !a.hidden && (all || !put.has(a.id))).map(({ id, name, note, colour, input, icon }) => ({ id, name, note, colour, input, icon }));
+// the order somebody gave the apps and the games from the phone; anything not in it keeps its place at the end
+const order = { apps: [], games: [] };
+const inOrder = (list, ids, key) => { const at = (x) => { const n = ids.indexOf(key(x)); return n < 0 ? ids.length + list.indexOf(x) : n; }; return [...list].sort((a, b) => at(a) - at(b)); };
+const tiles = (all) => inOrder(APPS, order.apps, (a) => a.id).filter((a) => !a.hidden && (all || !put.has(a.id))).map(({ id, name, note, colour, input, icon }) => ({ id, name, note, colour, input, icon }));
 const INJECT = fs.readFileSync(path.join(__dirname, 'inject.js'), 'utf8');
 
 // The games are read from their own menu page, so a game added there is also
@@ -66,7 +69,7 @@ function shortcuts() {
   return {
     t: 'shortcuts',
     apps: tiles(true).map((a) => ({ id: a.id, name: a.name, note: a.note, colour: a.colour, svg: whole(picture(a.icon)), hidden: put.has(a.id) })),
-    games: GAMES.map((g) => ({ ...g, svg: whole(g.svg), hidden: put.has('games/' + g.page) })),
+    games: inOrder(GAMES, order.games, (g) => g.page).map((g) => ({ ...g, svg: whole(g.svg), hidden: put.has('games/' + g.page) })),
     links,
   };
 }
@@ -93,7 +96,7 @@ function swipeKeys(acc, dx, dy, press) {
 // ---------------------------------------------------------------- the screen
 
 const browser = new Browser({ port: DEBUG_PORT });
-const state = { app: null, url: '', title: '', typing: false, screen: { w: 1920, h: 1080 } };
+const state = { app: null, url: '', title: '', typing: false, media: false, screen: { w: 1920, h: 1080 } };
 const pointer = { x: 960, y: 540, dx: 0, dy: 0, queued: false };
 const wheel = { dx: 0, dy: 0, queued: false };
 const swipe = { x: 0, y: 0, at: 0 };
@@ -358,6 +361,27 @@ const putFile = path.join(LOCAL, 'hidden.json');
 const canHide = (key) => APPS.some((a) => !a.hidden && a.id === key) || GAMES.some((g) => 'games/' + g.page === key);
 try { for (const key of JSON.parse(fs.readFileSync(putFile, 'utf8'))) if (canHide(key)) put.add(key); } catch (e) { /* nothing hidden */ }
 
+// The order of the apps, the games or the saved web addresses, as a list of their
+// ids (pages for the games). The home screen, the games menu and every phone follow it.
+const orderFile = path.join(LOCAL, 'order.json');
+try {
+  const saved = JSON.parse(fs.readFileSync(orderFile, 'utf8'));
+  for (const what of ['apps', 'games']) if (Array.isArray(saved[what])) order[what] = saved[what].filter((x) => typeof x === 'string').slice(0, 100);
+} catch (e) { /* as they come */ }
+
+function arrange(what, ids) {
+  if (!Array.isArray(ids) || ids.length > 100 || !ids.every((x) => typeof x === 'string')) return;
+  if (what === 'links') {
+    links = inOrder(links, ids, (l) => l.id);
+    return linksChanged();
+  }
+  if (what !== 'apps' && what !== 'games') return;
+  order[what] = [...new Set(ids)];
+  fs.mkdirSync(LOCAL, { recursive: true });
+  fs.writeFileSync(orderFile, JSON.stringify(order));
+  tellShortcuts();
+}
+
 function hide(key, hidden) {
   if (!canHide(key) || put.has(key) === !!hidden) return;
   if (hidden) put.add(key); else put.delete(key);
@@ -450,7 +474,7 @@ async function power(want) {
 }
 
 const isLocal = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
-const publicState = () => ({ t: 'state', tv: asleep ? 'off' : tv.power, asleep, app: state.app, url: state.url, title: state.title, typing: state.typing, screen: state.screen });
+const publicState = () => ({ t: 'state', tv: asleep ? 'off' : tv.power, asleep, app: state.app, url: state.url, title: state.title, typing: state.typing, media: state.media, screen: state.screen });
 function announce() {
   const msg = JSON.stringify(publicState());
   for (const c of clients) if (c.ok && c.ws.readyState === 1) c.ws.send(msg);
@@ -479,6 +503,34 @@ function leave(c) {
 // The phone turns the volume up or down by steps, sets it, or mutes. Every phone
 // hears the new level, and the page on the TV shows it for a moment.
 let saveLoud = null;
+// Winding a film back and forward. The phone sends how many seconds to move, many
+// times a second while a finger turns its dial; the steps that arrive while one is
+// being carried out are added up. The film or song is the one that is playing, or
+// failing that the first one on the page. A live stream has no length and is left alone.
+const PLAYER = "(() => { const all = [...document.querySelectorAll('video,audio')].filter((m) => m.duration > 0 && isFinite(m.duration)); return all.find((m) => !m.paused) || all[0] || null; })()";
+let windBy = 0, windBusy = false;
+async function seek(by, from) {
+  windBy += Math.max(-900, Math.min(900, by));
+  if (windBusy) return;
+  windBusy = true;
+  while (windBy !== 0) {
+    const step = windBy;
+    windBy = 0;
+    const now = await browser.evaluate('(() => { const m = ' + PLAYER + '; if (!m) return null; m.currentTime = Math.max(0, Math.min(m.duration - 1, m.currentTime + (' + step + '))); return [m.currentTime, m.duration]; })()').catch(() => null);
+    if (!now) break;
+    say(from, { t: 'seek', at: Math.round(now[0]), of: Math.round(now[1]) });
+    browser.fire('Runtime.evaluate', { expression: 'window.__tvboxSeek && window.__tvboxSeek(' + now[0] + ',' + now[1] + ')' });
+  }
+  windBy = 0;
+  windBusy = false;
+}
+
+// whether there is something on the page that can be wound, looked at every two seconds
+async function watchMedia() {
+  const media = asleep ? false : !!(await browser.evaluate('!!' + PLAYER).catch(() => false));
+  if (media !== state.media) { state.media = media; announce(); }
+}
+
 // The level is changed here at once, shown on the TV and told to the phones, and
 // the sound itself follows: a finger dragging a slider sends many levels a second,
 // and only the newest one is worth setting. The phone that sent a level is not told
@@ -564,6 +616,7 @@ function onMessage(c, raw) {
     case 'shortcuts': return say(c, shortcuts());
     case 'link-add': return addLink(m.name, m.url) || say(c, { t: 'link-refused' });
     case 'link-remove': return removeLink(String(m.id));
+    case 'order': return arrange(m.what, m.ids);
     case 'hide': return hide(typeof m.page === 'string' && m.page ? 'games/' + m.page : String(m.app), m.hidden !== false);
     case 'show': return typeof m.url === 'string' && screenApi.showLink(m.url).catch(() => {});
     case 'tv': return power(m.power);
@@ -571,6 +624,7 @@ function onMessage(c, raw) {
     case 'place': return weather.setPlace(m.lat, m.lon, m.name);
     case 'ping': return c.ws.send(JSON.stringify({ t: 'pong', n: m.n }));
     case 'volume': return setLoud(m, c).catch(() => {});
+    case 'seek': return typeof m.by === 'number' && isFinite(m.by) && seek(m.by, c).catch(() => {});
     case 'wifi': return wifi.scan().then((networks) => say(c, { t: 'wifi', status: wifi.view(), networks }), () => {});
     case 'wifi-join': return typeof m.ssid === 'string' && joinFrom(c, m.ssid, typeof m.password === 'string' ? m.password : '');
   }
@@ -663,7 +717,7 @@ function handle(req, res) {
     // the home screen asks these; nothing outside the box may
     if (!isLocal(req)) return json(403, { error: 'only from the box itself' });
     if (url.pathname === '/api/apps') return json(200, tiles());
-    if (url.pathname === '/api/info') return json(200, { name: NAME, settings, hidden: [...put].sort(), links: links.map(({ id, name, note, colour }) => ({ id, name, note, colour })), tv: { power: tv.power, real: tv.real }, vpn: { on: vpn.now.on, place: vpn.now.place }, asleep, code: pairCode, lan: lanOn, port: LAN_PORT, addresses: addresses(), wifi: wifi.view(), remotes: [...clients].filter((c) => c.ok).length, players: [...clients].filter((c) => c.player).map((c) => c.player).sort() });
+    if (url.pathname === '/api/info') return json(200, { name: NAME, settings, hidden: [...put].sort(), order, links: links.map(({ id, name, note, colour }) => ({ id, name, note, colour })), tv: { power: tv.power, real: tv.real }, vpn: { on: vpn.now.on, place: vpn.now.place }, asleep, code: pairCode, lan: lanOn, port: LAN_PORT, addresses: addresses(), wifi: wifi.view(), remotes: [...clients].filter((c) => c.ok).length, players: [...clients].filter((c) => c.player).map((c) => c.player).sort() });
     if (url.pathname === '/api/setup') return json(200, setupInfo());
     if (url.pathname === '/api/setup/do') {
       // only the setup page itself may change things, not a website open in the same browser
@@ -815,6 +869,7 @@ async function main() {
   }
   await screenApi.start();
   setInterval(() => screenApi.measure(), 5000).unref();
+  setInterval(() => watchMedia().catch(() => {}), 2000).unref();
   await system.setVolume({ level: loud.level, muted: false }).catch(() => {});
   await wifi.tidy();
   if (flag('wifi-setup')) await enterSetup();   // to look at the setup screen without pulling the network
