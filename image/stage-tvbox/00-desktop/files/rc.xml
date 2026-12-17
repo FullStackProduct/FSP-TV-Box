@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<!-- No window frames, no desktop shortcuts: the browser is the only window. -->
+<labwc_config>
+  <core>
+    <decoration>client</decoration>
+    <gap>0</gap>
+  </core>
+  <keyboard>
+    <default />
+  </keyboard>
+  <windowRules>
+    <windowRule identifier="*" serverDecoration="no" />
+  </windowRules>
+</labwc_config>

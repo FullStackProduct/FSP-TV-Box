@@ -1,0 +1,32 @@
+# Settings for the SD card image. build.sh hands this file to pi-gen.
+# Change the country, time zone and keyboard to suit where the box will live.
+
+IMG_NAME=fsp-tvbox
+PI_GEN_RELEASE="FSP TV Box"
+RELEASE=trixie
+TARGET_HOSTNAME=tvbox
+
+# The box runs as this user. Its password is locked at the end of the build and
+# SSH is off, so nobody can log in to a finished box. For a box to work on, set
+# ENABLE_SSH=1 and put your public key in PUBKEY_SSH_FIRST_USER.
+FIRST_USER_NAME=tvbox
+DISABLE_FIRST_BOOT_USER_RENAME=1
+ENABLE_SSH=0
+PUBKEY_ONLY_SSH=0
+
+# Wi-Fi is set up from the phone, so nothing is read from the boot partition.
+ENABLE_CLOUD_INIT=0
+
+# Wi-Fi stays switched off until a country is set, because the allowed channels
+# differ between countries.
+WPA_COUNTRY=AU
+TIMEZONE_DEFAULT=Australia/Brisbane
+LOCALE_DEFAULT=en_AU.UTF-8
+KEYBOARD_KEYMAP=us
+KEYBOARD_LAYOUT="English (US)"
+
+DEPLOY_COMPRESSION=xz
+STAGE_LIST="stage0 stage1 stage2 stage-tvbox"
+
+# Node.js for the box service, from nodejs.org
+export TVBOX_NODE=22.24.0

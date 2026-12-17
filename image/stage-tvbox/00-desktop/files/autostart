@@ -1,0 +1,4 @@
+# the same colour as the start-up picture, until the browser is up
+swaybg -c '#000000' &
+# USB sticks appear under /media/tvbox for the media player
+udiskie --no-notify --no-tray &

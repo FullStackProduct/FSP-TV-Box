@@ -1,0 +1,39 @@
+# Builds the SD card image. Run it by hand from the Actions tab, or push a tag
+# like v0.1.0 to have the image attached to a release.
+
+name: SD card image
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install what pi-gen needs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y quilt parted qemu-user-binfmt debootstrap zerofree zip dosfstools \
+            e2fsprogs libcap2-bin rsync xz-utils curl xxd file git kmod bc gpg pigz arch-test
+
+      - name: Build
+        run: ./image/build.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fsp-tvbox-image
+          path: image/work/pi-gen/deploy/*.img.xz
+          compression-level: 0
+
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" image/work/pi-gen/deploy/*.img.xz --generate-notes

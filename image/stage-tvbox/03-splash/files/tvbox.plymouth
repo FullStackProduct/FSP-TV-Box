@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=TV box
+Description=The logo on a black screen while the box starts
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/tvbox
+ScriptFile=/usr/share/plymouth/themes/tvbox/tvbox.script

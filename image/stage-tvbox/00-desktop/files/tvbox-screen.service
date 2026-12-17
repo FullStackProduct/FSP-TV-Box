@@ -1,0 +1,32 @@
+# The screen: a bare Wayland desktop (labwc) on the first console, in place of a
+# login prompt. The box service starts with it and opens the browser on top.
+
+[Unit]
+Description=TV box screen
+After=systemd-user-sessions.service plymouth-start.service systemd-logind.service
+Wants=systemd-logind.service
+# the start-up picture stays until the desktop draws over it
+Conflicts=getty@tty1.service plymouth-quit.service plymouth-quit-wait.service
+
+[Service]
+User=tvbox
+PAMName=login
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty1
+UtmpMode=user
+Environment=XDG_SESSION_TYPE=wayland
+Environment=WLR_DRM_FORCE_LIBLIFTOFF=1
+ExecStartPre=-+/usr/bin/plymouth quit --retain-splash
+ExecStart=/usr/bin/labwc
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=graphical.target
+Alias=display-manager.service

@@ -1,0 +1,52 @@
+# The logo in the middle of a black screen. In the bottom right corner a small
+# turning ring and a line saying what the box is doing. The ring is 100 drawn
+# frames (spin-0.png to spin-99.png), the lines are pictures too, so no font
+# has to be loaded this early.
+
+Window.SetBackgroundTopColor(0, 0, 0);
+Window.SetBackgroundBottomColor(0, 0, 0);
+
+screen.x = Window.GetX();
+screen.y = Window.GetY();
+screen.w = Window.GetWidth();
+screen.h = Window.GetHeight();
+unit = screen.h / 1080;   # the pictures are drawn for a 1080 line screen
+
+fun fit(image, height) {
+  return image.Scale(image.GetWidth() * height / image.GetHeight(), height);
+}
+
+logo.image = fit(Image("logo.png"), 216 * unit);
+logo.sprite = Sprite(logo.image);
+logo.sprite.SetPosition(screen.x + (screen.w - logo.image.GetWidth()) / 2, screen.y + (screen.h - logo.image.GetHeight()) / 2, 0);
+
+# the corner: ring against the right edge, the line to its left
+edge = 64 * unit;
+size = 36 * unit;
+frames = 100;
+for (i = 0; i < frames; i++)
+  ring[i] = fit(Image("spin-" + i + ".png"), size);
+ring.sprite = Sprite(ring[0]);
+ring.sprite.SetPosition(screen.x + screen.w - edge - size, screen.y + screen.h - edge - size, 0);
+
+line.sprite = Sprite();
+fun say(name) {
+  image = fit(Image("text-" + name + ".png"), 11 * unit);
+  line.sprite.SetImage(image);
+  line.sprite.SetPosition(screen.x + screen.w - edge - size - 22 * unit - image.GetWidth(),
+    screen.y + screen.h - edge - size / 2 - image.GetHeight() / 2, 0);
+}
+
+mode = Plymouth.GetMode();
+if (mode == "shutdown") say("off");
+else if (mode == "reboot") say("restart");
+else say("start");
+
+tick = 0;
+fun turn() {
+  tick++;
+  ring.sprite.SetImage(ring[Math.Int(tick / 2) % frames]);
+  # after eight seconds, a second line
+  if (tick == 400 && mode == "boot") say("ready");
+}
+Plymouth.SetRefreshFunction(turn);

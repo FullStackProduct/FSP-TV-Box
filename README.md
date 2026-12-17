@@ -17,6 +17,7 @@ standing in for the TV. It has not run on the real hardware yet.
 | `box/` | The service that runs on the box, the home screen and the app list |
 | `remote/` | A remote that runs in the phone's browser, no install needed |
 | `app/` | The Android remote app |
+| `image/` | Builds an SD card image that starts straight into the TV box |
 | `docs/` | The messages the phone and the box send each other |
 | `tools/` | Helpers for testing |
 
@@ -50,6 +51,10 @@ Node.js on the local network.
 Alt+F4.
 
 ## On a Raspberry Pi
+
+The short way is the SD card image: see [image/README.md](image/README.md). The
+rest of this section sets the box up by hand on a Pi that already runs
+Raspberry Pi OS.
 
 Tried on a Raspberry Pi 5 with Raspberry Pi OS (64-bit, desktop). It needs
 Node.js 22 or newer and a browser; `v4l-utils`, for TV power, is already there.
