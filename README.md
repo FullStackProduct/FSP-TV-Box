@@ -105,8 +105,22 @@ The remote is one big square pad, made to be used without looking down:
 - **Pointer** turns the phone into a pointer you aim by moving it. While it is
   on, OK clicks where the pointer is. Its speed, and how much hand shake
   is ignored, are set under the three dots.
-- The pad can sit higher or lower: drag the dots in its top right corner. The
-  app remembers where you put it, and whether the pointer was on.
+- The pad can sit higher or lower: drag the dots in its top right corner.
+  Dragged past the middle, the row of apps and the keys move above it, so the
+  pad can sit at the very bottom. The app remembers where you put it, and
+  whether the pointer was on.
+- The bar along the top sets the sound of the box, and the speaker next to it
+  mutes it. The phone's own volume keys do the same while the remote is showing.
+- **Apps and games** opens a pane with everything on the box. Tap one to start
+  it on the TV. The list comes from the box each time, so a game added to the
+  box appears here without an update to the app.
+- **Your shortcuts**, at the foot of that pane, are web addresses of your own.
+  **Add** saves one on the box, so it shows on every phone and as a button
+  under the apps on the TV. They can also be added and removed on the TV,
+  under Setup, Shortcuts.
+- The eye at the top of the pane turns the tiles into switches. Tap an app or a
+  game to hide it from the TV and the phones, tap it again to bring it back,
+  or tap one of your shortcuts to remove it.
 - **TV screen**, under the three dots, changes how the home screen looks: its
   layout and background, and whether the branding, clock and weather show.
 - **Performance**, under the three dots, shows how long the box takes to answer

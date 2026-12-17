@@ -138,6 +138,32 @@
     hide = setTimeout(() => { dot.style.opacity = '0'; }, 4000);
   };
   window.__tvboxRest = () => { clearTimeout(hide); if (dot) dot.style.opacity = '0'; };
+
+  // The volume, shown for a moment at the bottom of the screen when the phone changes it.
+  let loud = null, loudFill = null, loudText = null, loudHide = 0;
+  window.__tvboxVolume = (level, muted) => {
+    if (!document.documentElement) return;
+    if (!loud) {
+      loud = document.createElement('div');
+      loud.style.cssText = 'position:fixed;left:50%;bottom:6vh;z-index:2147483646;transform:translateX(-50%);display:flex;align-items:center;gap:1.1vw;' +
+        'padding:0.9vw 1.5vw;border-radius:5vw;background:rgba(14,18,32,0.88);border:0.1vw solid #2A3350;box-shadow:0 1vw 2.4vw rgba(0,0,0,0.5);' +
+        'color:#F5F1E8;font:600 1.2vw/1 Inter,system-ui,sans-serif;pointer-events:none;opacity:0;transition:opacity 0.25s';
+      const track = document.createElement('div');
+      track.style.cssText = 'width:16vw;height:0.5vw;border-radius:1vw;background:#2A3350;overflow:hidden';
+      loudFill = document.createElement('div');
+      loudFill.style.cssText = 'height:100%;border-radius:1vw;background:#14C8A0;transition:width 0.12s';
+      track.appendChild(loudFill);
+      loudText = document.createElement('span');
+      loudText.style.cssText = 'min-width:3.2vw;text-align:right;font-variant-numeric:tabular-nums';
+      loud.append(track, loudText);
+    }
+    if (loud.parentNode !== home()) home().appendChild(loud);
+    loudFill.style.width = (muted ? 0 : level) + '%';
+    loudText.textContent = muted ? 'Muted' : level;
+    loud.style.opacity = '1';
+    clearTimeout(loudHide);
+    loudHide = setTimeout(() => { loud.style.opacity = '0'; }, 1800);
+  };
   window.__tvboxPress = (down) => {
     if (!dot) return;
     const d = down ? 18 : 26;

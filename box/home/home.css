@@ -100,6 +100,25 @@ main { flex: 1; display: flex; flex-direction: column; justify-content: center; 
 }
 .tile:active { transform: translateY(-0.2vw); }
 
+/* saved web addresses: a row of small buttons under the apps */
+.links { display: flex; flex-wrap: wrap; gap: 0.8vw; margin-top: 1.6vw; }
+.link {
+  display: flex; align-items: center; gap: 0.7vw;
+  height: 3.4vw; padding: 0 1.2vw 0 0.6vw; max-width: 18vw;
+  border: 0.1vw solid var(--line); border-radius: 0.5vw;
+  background: var(--raised); box-shadow: var(--lift);
+  color: inherit; font: inherit; cursor: none; outline: none;
+  transition: transform 0.14s, border-color 0.14s;
+}
+.link i {
+  flex: none; width: 2.2vw; height: 2.2vw; border-radius: 0.4vw;
+  background: var(--c); color: var(--ink);
+  display: grid; place-items: center;
+  font-family: Archivo, sans-serif; font-weight: 900; font-style: normal; font-size: 1.3vw;
+}
+.link b { font-weight: 600; font-size: 1.15vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.link:hover, .link:focus { transform: translateY(-0.25vw); border-color: var(--c); box-shadow: 0 0 0 0.14vw var(--c), 0 0.9vw 1.6vw rgba(0, 0, 0, 0.45); }
+
 footer { display: flex; justify-content: space-between; align-items: center; }
 
 /* The weather, bottom left. Only the sky and the temperature show until the pointer

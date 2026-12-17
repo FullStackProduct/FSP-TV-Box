@@ -24,6 +24,13 @@ Two ways in:
 | `{"t":"home"}` | Go to the home screen. |
 | `{"t":"back"}` | Go back one step. |
 | `{"t":"open","app":"youtube-tv"}` | Open an app from the list. |
+| `{"t":"open","app":"games","page":"snake.html"}` | Open one game directly. `page` must be one the box listed in `shortcuts`, anything else opens the games menu. |
+| `{"t":"shortcuts"}` | Ask for everything the box can open. Answered with `shortcuts`. |
+| `{"t":"open","app":"link","page":"94466a7d"}` | Open one of the saved web addresses. `page` is its `id` from `shortcuts`. |
+| `{"t":"link-add","name":"News","url":"abc.net.au/news"}` | Save a web address on the box. `https://` is assumed when it is left out, and the name may be empty. Only web pages are taken, twelve at most. Every phone then gets a new `shortcuts`; an address that is refused is answered with `link-refused`. |
+| `{"t":"link-remove","id":"94466a7d"}` | Remove a saved web address. |
+| `{"t":"hide","app":"tubi","hidden":true}` | Hide an app from the home screen and from every phone, or show it again. With `"app":"games","page":"snake.html"` it hides one game. |
+| `{"t":"volume","by":4}` | Turn the sound up or down by this many steps out of 100. Also `{"t":"volume","level":60}` to set it and `{"t":"volume","mute":"toggle"}` (or `true` / `false`). |
 | `{"t":"pointer","on":false}` | The pointer was switched off on the phone. The box puts it away, so nothing stays picked out under it. It comes back with the next `move`. |
 | `{"t":"show","url":"https://..."}` | Open a web address on the TV. Only `http` and `https`. |
 | `{"t":"tv","power":"toggle"}` | `on`, `off` or `toggle`. Off puts the TV in standby over HDMI and the box to sleep; on wakes both. Asleep, the box only answers `tv`, `show`, `ping`, `wifi`, `wifi-join` and `place`. |
@@ -37,7 +44,10 @@ Two ways in:
 
 | Message | Meaning |
 | --- | --- |
-| `{"t":"welcome","name":"TV box","token":"...","settings":{...},"apps":[...]}` | Paired. Keep the token. `settings` is how the home screen looks now. Each app has `id`, `name`, `note`, `colour` and `input` (`pointer` or `arrows`). |
+| `{"t":"welcome","name":"TV box","token":"...","settings":{...},"apps":[...]}` | Paired. Keep the token. `settings` is how the home screen looks now. Each app has `id`, `name`, `note`, `colour` and `input` (`pointer` or `arrows`). `volume` is the sound now, as in the `volume` message. |
+| `{"t":"shortcuts","apps":[...],"games":[...],"links":[...]}` | What is on the box right now, sent when asked for and to every phone when it changes. An app has `id`, `name`, `note`, `colour`, `svg` (its picture as SVG text, may be empty) and `hidden`. A game has `page`, `name`, `note`, `colour`, `svg` and `hidden`. A link is a web address somebody saved: `id`, `name`, `url`, `note` (the site) and `colour`. The games are read from the games menu on the box, so a game added there shows up here with no change to the phone. |
+| `{"t":"link-refused"}` | The web address just sent was not saved: it is not a web page, or the list is full. |
+| `{"t":"volume","level":60,"muted":false}` | The sound changed. Sent to every phone, except that a phone which set a `level` itself is not told it back: its slider is already there, and an answer from a moment ago would pull it away from the finger. |
 | `{"t":"denied"}` | Wrong code or unknown token. |
 | `{"t":"state","tv":"on","asleep":false,"app":"youtube","url":"...","title":"...","typing":true,"screen":{"w":1920,"h":1080}}` | What is on the TV. `typing` is true while a text field is selected, which is when the phone shows its keyboard. `app` is `null` on the home screen. `tv` is `on` or `off`. `asleep` is true after the box was turned off from a phone. |
 | `{"t":"players","you":2,"count":2}` | Which player this phone is, and how many there are. Sent when a phone joins or leaves. |

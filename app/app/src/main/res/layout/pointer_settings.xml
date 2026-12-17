@@ -48,6 +48,10 @@
         android:textSize="13sp" />
 
     <SeekBar
+        android:maxHeight="6dp"
+        android:progressDrawable="@drawable/volume_track"
+        android:splitTrack="false"
+        android:thumb="@drawable/volume_thumb"
         android:id="@+id/speed"
         android:layout_width="match_parent"
         android:layout_height="44dp"
@@ -88,6 +92,10 @@
         android:textSize="13sp" />
 
     <SeekBar
+        android:maxHeight="6dp"
+        android:progressDrawable="@drawable/volume_track"
+        android:splitTrack="false"
+        android:thumb="@drawable/volume_thumb"
         android:id="@+id/filter"
         android:layout_width="match_parent"
         android:layout_height="44dp"

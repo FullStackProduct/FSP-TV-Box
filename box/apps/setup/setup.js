@@ -40,6 +40,7 @@ const act = (name, value, go, careful) => ({ kind: 'act', name, value, go, caref
 // ---------------------------------------------------------------- the parts
 
 const ICON = {
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   box: '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 12h.01M11 12h6"/>',
   disk: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
   net: '<path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="0.6"/>',
@@ -103,6 +104,13 @@ const PARTS = [
     list.push(words(v.real ? 'The home network stays open, so the phone keeps working while the VPN is on.' : 'Neither NordVPN nor WireGuard is installed on this computer, so this only pretends. Nothing on the network is changed.'));
     return list;
   } },
+  { name: 'Shortcuts', icon: 'link', rows: (i) => [
+    words('Web addresses of your own. They sit under the apps on the home screen and in the phone app, and open in the browser.'),
+    i.linksFull ? words('That is as many as fit. Remove one to add another.') : type('Add a web address', '', 'abc.net.au/news', async (url) => { const was = await ask({ what: 'link-add', url }); draw(); if (was && was.refused) note('That does not look like a web address.'); }),
+    ...i.links.map((l) => act('Remove ' + l.name, l.note, () => change({ what: 'link-remove', id: l.id }), true)),
+    i.hidden ? act('Show hidden apps and games', i.hidden + ' hidden from the phone', () => change({ what: 'show-all' })) : null,
+    i.links.length ? null : words('None yet. Type one here with the phone’s keyboard, or add it in the phone app under Apps and games.'),
+  ] },
   { name: 'Phones', icon: 'phone', rows: (i) => {
     const p = i.phones;
     return [

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="20dp"
+    android:paddingTop="0dp"
+    android:paddingBottom="24dp">
+
+    <LinearLayout
+        android:id="@+id/appsTop"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:paddingStart="4dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-black"
+                android:text="@string/apps"
+                android:textColor="@color/paper"
+                android:textSize="20sp" />
+
+            <TextView
+                android:id="@+id/appsNote"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/grey"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <!-- choose what is shown: turns every tile into a switch -->
+        <ImageView
+            android:id="@+id/appsEdit"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="@string/apps_edit"
+            android:padding="12dp"
+            android:src="@drawable/ic_eye" />
+    </LinearLayout>
+
+    <ScrollView
+        android:id="@+id/appsScroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:overScrollMode="never"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/appsList"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+    </ScrollView>
+</LinearLayout>

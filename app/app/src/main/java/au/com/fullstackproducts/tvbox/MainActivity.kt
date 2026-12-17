@@ -23,7 +23,6 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.PopupMenu
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
@@ -59,6 +58,18 @@ class MainActivity : ComponentActivity(), BoxLink.Listener, BleSetup.Listener {
     private lateinit var pad: PadView
     private lateinit var power: ImageView
     private lateinit var pointer: TextView
+    private lateinit var volumeBar: SeekBar
+    private lateinit var muteButton: ImageView
+    private lateinit var volumeLevel: TextView
+    private lateinit var quick: LinearLayout
+    private var nowApp: String? = null   // what the TV is showing: an app's id, link, or nothing for the home screen
+    private var volumeSent = 0L         // when this phone last sent a level from its slider
+    private var sliding = false         // a finger is on the volume bar
+    private var boxApps = JSONArray()   // what the box offers, as it last told us
+    private var boxGames = JSONArray()
+    private var appsDialog: android.app.Dialog? = null
+    private var boxLinks = JSONArray()
+    private var appsFill: (() -> Unit)? = null   // draws the open pane again
 
     private lateinit var motion: Motion
     private val haptics by lazy { Haptics(this) }
@@ -408,8 +419,10 @@ class MainActivity : ComponentActivity(), BoxLink.Listener, BleSetup.Listener {
         }
         pad.onScroll = { dx, dy -> link?.scroll(dx, dy) }
         pad.onBack = { link?.back() }
+        pad.tray = findViewById(R.id.tray)
+        pad.trayAbove = settings.getBoolean("trayAbove", false)
         pad.position = settings.getFloat("padPosition", 1f)
-        pad.onMoved = { settings.edit().putFloat("padPosition", it).apply() }
+        pad.onMoved = { at, above -> settings.edit().putFloat("padPosition", at).putBoolean("trayAbove", above).apply() }
 
         pointer.setOnClickListener {
             haptics.click()
@@ -418,24 +431,34 @@ class MainActivity : ComponentActivity(), BoxLink.Listener, BleSetup.Listener {
         }
         findViewById<View>(R.id.home).setOnClickListener { haptics.click(); link?.home() }
         findViewById<View>(R.id.play).setOnClickListener { haptics.click(); link?.key("MediaPlayPause") }
+        quick = findViewById(R.id.quick)
+        volumeLevel = findViewById(R.id.volumeLevel)
+        fillQuick()
+        volumeBar = findViewById(R.id.volume)
+        muteButton = findViewById(R.id.mute)
+        muteButton.setOnClickListener { haptics.click(); link?.mute() }
+        volumeBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                volumeLevel.text = value.toString()
+                haptics.slide(value, bar.max, 2)
+                // a drag makes far more steps than are worth sending: a few a second are plenty
+                val now = android.os.SystemClock.uptimeMillis()
+                if (now - volumeSent > 50) { volumeSent = now; link?.volumeTo(value) }
+            }
+            override fun onStartTrackingTouch(bar: SeekBar) { sliding = true }
+            override fun onStopTrackingTouch(bar: SeekBar) {
+                // where the finger let go is what counts
+                sliding = false
+                volumeSent = android.os.SystemClock.uptimeMillis()
+                link?.volumeTo(bar.progress)
+            }
+        })
         findViewById<View>(R.id.type).setOnClickListener { haptics.click(); showTyping(typeField.visibility != View.VISIBLE) }
 
         power.setOnClickListener { haptics.heavy(); link?.tv("toggle") }
 
-        findViewById<View>(R.id.more).setOnClickListener { anchor ->
-            PopupMenu(this, anchor).apply {
-                menu.add(0, 1, 0, R.string.pointer_settings)
-                menu.add(0, 3, 1, R.string.screen_settings)
-                menu.add(0, 5, 2, R.string.wifi)
-                menu.add(0, 4, 3, R.string.performance)
-                menu.add(0, 2, 4, R.string.forget)
-                setOnMenuItemClickListener { item ->
-                    when (item.itemId) { 1 -> pointerSettings(); 3 -> screenSettings(); 4 -> performance(); 5 -> wifiSheet(); else -> forget() }
-                    true
-                }
-                show()
-            }
-        }
+        findViewById<View>(R.id.more).setOnClickListener { haptics.click(); settingsSheet() }
 
         // What is typed here is sent on as it changes: new letters as text, removed ones as Backspace.
         typeField.addTextChangedListener(object : TextWatcher {
@@ -492,7 +515,7 @@ class MainActivity : ComponentActivity(), BoxLink.Listener, BleSetup.Listener {
         fun slider(id: Int, start: Int, changed: (Int) -> Unit) = view.findViewById<SeekBar>(id).apply {
             progress = start
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) { changed(value); show() }
+                override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) { changed(value); show(); if (fromUser) haptics.slide(value, bar.max, if (bar.max > 50) 2 else 1) }
                 override fun onStartTrackingTouch(bar: SeekBar) {}
                 override fun onStopTrackingTouch(bar: SeekBar) {
                     settings.edit().putFloat("speed", motion.speed).putFloat("filter", motion.filter).apply()
@@ -509,13 +532,7 @@ class MainActivity : ComponentActivity(), BoxLink.Listener, BleSetup.Listener {
         }
         show()
 
-        val dialog = android.app.Dialog(this, R.style.Sheet)
-        dialog.setContentView(view)
-        dialog.window?.apply {
-            setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
-            setGravity(android.view.Gravity.BOTTOM)
-            setDimAmount(0.35f)   // the pad stays visible, to try the pointer while the sliders are open
-        }
+        val dialog = Sheet(this, view, 0.35f).dialog
         view.findViewById<View>(R.id.done).setOnClickListener { dialog.dismiss() }
         dialog.show()
     }
@@ -559,13 +576,7 @@ class MainActivity : ComponentActivity(), BoxLink.Listener, BleSetup.Listener {
         switch(R.id.clock, "clock")
         switch(R.id.weather, "weather")
 
-        val dialog = android.app.Dialog(this, R.style.Sheet)
-        dialog.setContentView(view)
-        dialog.window?.apply {
-            setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
-            setGravity(android.view.Gravity.BOTTOM)
-            setDimAmount(0.35f)
-        }
+        val dialog = Sheet(this, view, 0.35f).dialog
         view.findViewById<View>(R.id.done).setOnClickListener { dialog.dismiss() }
         dialog.show()
     }
@@ -596,9 +607,104 @@ class MainActivity : ComponentActivity(), BoxLink.Listener, BleSetup.Listener {
     }
 
     private fun showStatus() {
-        // only worth a line when there is more than one phone: which player this one is
-        status.text = if (up && player > 0) getString(R.string.player, player) else ""
-        status.visibility = if (status.text.isEmpty()) View.GONE else View.VISIBLE
+        // what the TV is showing now, and with more than one phone, which player this one is
+        val each = { items: JSONArray -> (0 until items.length()).mapNotNull { items.optJSONObject(it) } }
+        val on = when (nowApp) {
+            null -> getString(R.string.on_home)
+            "link" -> getString(R.string.on_page)
+            else -> each(boxApps).firstOrNull { it.optString("id") == nowApp }?.optString("name") ?: getString(R.string.app_name)
+        }
+        status.text = if (up && player > 0) on + "  ·  " + getString(R.string.player, player) else on
+        status.visibility = View.VISIBLE
+        for (n in 0 until quick.childCount) quick.getChildAt(n).let { it.isSelected = it.tag != null && it.tag == nowApp }
+    }
+
+    /**
+     * The row above the keys: a button for the whole list, then one for each app
+     * and each saved web address, to start it with one tap. The one on the TV now is ringed.
+     */
+    private fun fillQuick() {
+        val dp = resources.displayMetrics.density
+        val each = { items: JSONArray -> (0 until items.length()).mapNotNull { items.optJSONObject(it) } }
+        quick.removeAllViews()
+        fun button(id: String?, label: String, art: android.graphics.Bitmap?, tap: () -> Unit) {
+            val one = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER_HORIZONTAL
+                tag = id
+                contentDescription = label
+                isClickable = true
+                setOnClickListener { haptics.click(); tap() }
+            }
+            one.addView(ImageView(this).apply {
+                tag = "face"
+                setBackgroundResource(R.drawable.quick)
+                isDuplicateParentStateEnabled = true
+                val edge = (11 * dp).toInt()
+                setPadding(edge, edge, edge, edge)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                if (art != null) setImageBitmap(art) else setImageResource(R.drawable.ic_grid)
+            }, LinearLayout.LayoutParams((52 * dp).toInt(), (52 * dp).toInt()))
+            one.addView(TextView(this).apply {
+                text = label
+                setTextColor(getColor(R.color.grey))
+                textSize = 11f
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                gravity = android.view.Gravity.CENTER
+                setPadding(0, (5 * dp).toInt(), 0, 0)
+            }, LinearLayout.LayoutParams((64 * dp).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT))
+            quick.addView(one, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { if (quick.childCount > 0) marginStart = (4 * dp).toInt() })
+        }
+        val art = (30 * dp).toInt()
+        button(null, getString(R.string.apps_all), null) { appsSheet() }
+        val apps = each(boxApps).filter { !it.optBoolean("hidden") }
+        for (app in apps) {
+            // two that share a name, like YouTube twice, are told apart by their note
+            val name = app.optString("name")
+            val label = if (apps.count { it.optString("name") == name } > 1) app.optString("note").ifBlank { name } else name
+            button(app.optString("id"), label, picture(app.optString("svg"), name, app.optString("colour"), art)) { link?.open(app.optString("id")) }
+        }
+        for (one in each(boxLinks)) button(null, one.optString("name"), picture("", one.optString("name"), one.optString("colour"), art)) { link?.open("link", one.optString("id")) }
+    }
+
+    /** What used to hide behind the three dots: each setting with a line about what it is. */
+    private fun settingsSheet() {
+        val dp = resources.displayMetrics.density
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((20 * dp).toInt(), 0, (20 * dp).toInt(), (24 * dp).toInt())
+        }
+        val sheet = Sheet(this, list)
+        list.addView(TextView(this).apply {
+            setText(R.string.settings)
+            setTextColor(getColor(R.color.paper))
+            textSize = 20f
+            typeface = android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.NORMAL)
+            setPadding((4 * dp).toInt(), (4 * dp).toInt(), 0, (14 * dp).toInt())
+        })
+        fun row(icon: Int, title: Int, line: Int, warn: Boolean, go: () -> Unit) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setBackgroundResource(R.drawable.key)
+                setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0)
+                isClickable = true
+                setOnClickListener { haptics.click(); sheet.dialog.dismiss(); go() }
+            }
+            row.addView(ImageView(this).apply { setImageResource(icon) }, LinearLayout.LayoutParams((24 * dp).toInt(), (24 * dp).toInt()))
+            val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((16 * dp).toInt(), 0, 0, 0) }
+            words.addView(TextView(this).apply { setText(title); setTextColor(getColor(if (warn) R.color.mech else R.color.paper)); textSize = 16f })
+            words.addView(TextView(this).apply { setText(line); setTextColor(getColor(R.color.grey)); textSize = 13f })
+            row.addView(words, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            list.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (64 * dp).toInt()).apply { bottomMargin = (8 * dp).toInt(); if (warn) topMargin = (10 * dp).toInt() })
+        }
+        row(R.drawable.ic_pointer, R.string.pointer_settings, R.string.pointer_settings_note, false) { pointerSettings() }
+        row(R.drawable.ic_screen, R.string.screen_settings, R.string.screen_settings_note, false) { screenSettings() }
+        row(R.drawable.ic_wifi, R.string.wifi, R.string.wifi_short, false) { wifiSheet() }
+        row(R.drawable.ic_gauge, R.string.performance, R.string.performance_short, false) { performance() }
+        row(R.drawable.ic_forget, R.string.forget, R.string.forget_note, true) { forget() }
+        sheet.show()
     }
 
     /** The delay between phone and box: now, usually, at worst, and as a graph of the last minute. */
@@ -627,13 +733,7 @@ class MainActivity : ComponentActivity(), BoxLink.Listener, BleSetup.Listener {
         show()
         lagShown = ::show
 
-        val dialog = android.app.Dialog(this, R.style.Sheet)
-        dialog.setContentView(view)
-        dialog.window?.apply {
-            setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
-            setGravity(android.view.Gravity.BOTTOM)
-            setDimAmount(0.35f)
-        }
+        val dialog = Sheet(this, view, 0.35f).dialog
         dialog.setOnDismissListener { lagShown = null }
         view.findViewById<View>(R.id.done).setOnClickListener { dialog.dismiss() }
         dialog.show()
@@ -732,14 +832,8 @@ class MainActivity : ComponentActivity(), BoxLink.Listener, BleSetup.Listener {
         line.text = getString(R.string.wifi_looking)
         wifiAsk()
 
-        val dialog = android.app.Dialog(this, R.style.Sheet)
-        dialog.setContentView(view)
-        dialog.window?.apply {
-            setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
-            setGravity(android.view.Gravity.BOTTOM)
-            setDimAmount(0.5f)
-            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        }
+        val dialog = Sheet(this, view, 0.5f).dialog
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         dialog.setOnDismissListener {
             wifiDialog = null; wifiShow = null; wifiSay = null
             // closed while the box was being set up over Bluetooth: back to the start
@@ -748,6 +842,218 @@ class MainActivity : ComponentActivity(), BoxLink.Listener, BleSetup.Listener {
         view.findViewById<View>(R.id.done).setOnClickListener { dialog.dismiss() }
         wifiDialog = dialog
         dialog.show()
+    }
+
+    /** The phone's own volume buttons turn the box up and down while the remote is showing. */
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        val step = when (keyCode) {
+            android.view.KeyEvent.KEYCODE_VOLUME_UP -> 4
+            android.view.KeyEvent.KEYCODE_VOLUME_DOWN -> -4
+            else -> 0
+        }
+        if (step == 0 || !up || remoteScreen.visibility != View.VISIBLE) return super.onKeyDown(keyCode, event)
+        link?.volumeBy(step)
+        return true
+    }
+
+    override fun onShortcuts(apps: JSONArray, games: JSONArray, links: JSONArray) {
+        boxApps = apps
+        boxGames = games
+        boxLinks = links
+        fillQuick(); showStatus()
+        appsFill?.invoke()   // the pane is open: draw it again
+    }
+
+    override fun onLinkRefused() {
+        Toast.makeText(this, R.string.link_refused, Toast.LENGTH_SHORT).show()
+    }
+
+    /** A picture from SVG text, or a coloured square with the first letter when there is none. */
+    private fun picture(svg: String, name: String, colour: String, height: Int): android.graphics.Bitmap {
+        try {
+            if (svg.isNotBlank()) {
+                val drawing = com.caverock.androidsvg.SVG.getFromString(svg)
+                val box = drawing.documentViewBox
+                val width = if (box != null && box.height() > 0) (height * box.width() / box.height()).toInt() else height
+                drawing.setDocumentWidth("100%")
+                drawing.setDocumentHeight("100%")
+                val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+                drawing.renderToCanvas(android.graphics.Canvas(bitmap))
+                return bitmap
+            }
+        } catch (e: Exception) { /* a picture this phone cannot draw: the letter will do */ }
+        val bitmap = android.graphics.Bitmap.createBitmap(height, height, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        paint.color = try { android.graphics.Color.parseColor(colour) } catch (e: Exception) { getColor(R.color.elec) }
+        canvas.drawRoundRect(0f, 0f, height.toFloat(), height.toFloat(), height * 0.22f, height * 0.22f, paint)
+        paint.color = getColor(R.color.ink)
+        paint.textAlign = android.graphics.Paint.Align.CENTER
+        paint.textSize = height * 0.56f
+        paint.typeface = android.graphics.Typeface.DEFAULT_BOLD
+        canvas.drawText(name.take(1).uppercase(), height / 2f, height / 2f - (paint.descent() + paint.ascent()) / 2, paint)
+        return bitmap
+    }
+
+    /**
+     * Every app and game on the box and the web addresses saved on it, three to a row.
+     * A tap opens one on the TV. The eye turns the tiles into switches: a tap then
+     * hides or shows an app or game, or removes a web address. The list is the box's own.
+     */
+    private fun appsSheet() {
+        if (appsDialog != null) return
+        val view = layoutInflater.inflate(R.layout.apps, null)
+        val list = view.findViewById<LinearLayout>(R.id.appsList)
+        val note = view.findViewById<TextView>(R.id.appsNote)
+        val eye = view.findViewById<ImageView>(R.id.appsEdit)
+        val dp = resources.displayMetrics.density
+        val sheet = Sheet(this, view)
+        val dialog = sheet.dialog
+        var editing = false
+
+        fun heading(text: Int) = list.addView(TextView(this).apply {
+            setText(text)
+            setTextColor(getColor(R.color.grey))
+            textSize = 11f
+            typeface = android.graphics.Typeface.MONOSPACE
+            letterSpacing = 0.16f
+            isAllCaps = true
+            setPadding((4 * dp).toInt(), (8 * dp).toInt(), 0, (10 * dp).toInt())
+        })
+        // badge: a small picture in the tile's corner, 0 for none
+        fun tile(name: String, line: String, art: android.graphics.Bitmap?, badge: Int, faded: Boolean, tap: () -> Unit): View {
+            val tile = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundResource(R.drawable.key)
+                setPadding((12 * dp).toInt(), (14 * dp).toInt(), (12 * dp).toInt(), (12 * dp).toInt())
+                isClickable = true
+                contentDescription = name
+                alpha = if (faded) 0.45f else 1f
+                setOnClickListener { haptics.click(); tap() }
+            }
+            val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            top.addView(ImageView(this).apply {
+                if (art != null) setImageBitmap(art) else setImageResource(R.drawable.ic_add)
+                scaleType = ImageView.ScaleType.FIT_START
+            }, LinearLayout.LayoutParams(0, (40 * dp).toInt(), 1f))
+            if (badge != 0) top.addView(ImageView(this).apply { setImageResource(badge) }, LinearLayout.LayoutParams((22 * dp).toInt(), (22 * dp).toInt()))
+            tile.addView(top)
+            tile.addView(TextView(this).apply {
+                text = name
+                setTextColor(getColor(R.color.paper))
+                textSize = 15f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setPadding(0, (10 * dp).toInt(), 0, 0)
+            })
+            tile.addView(TextView(this).apply {
+                text = line
+                setTextColor(getColor(R.color.grey))
+                textSize = 11f
+                maxLines = 2
+                minLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            return tile
+        }
+        fun rows(tiles: List<View>) {
+            var row: LinearLayout? = null
+            tiles.forEachIndexed { n, one ->
+                if (n % 3 == 0) {
+                    row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; weightSum = 3f }
+                    list.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = (10 * dp).toInt() })
+                }
+                row?.addView(one, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { if (n % 3 != 0) marginStart = (10 * dp).toInt() })
+            }
+            // empty places at the end of the last row, so its tiles are as wide as the others
+            for (n in tiles.size until (tiles.size + 2) / 3 * 3) row?.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = (10 * dp).toInt() })
+        }
+        fun each(items: JSONArray) = (0 until items.length()).mapNotNull { items.optJSONObject(it) }
+        val art = (40 * dp).toInt()
+
+        fun fill() {
+            list.removeAllViews()
+            val hidden = each(boxApps).count { it.optBoolean("hidden") } + each(boxGames).count { it.optBoolean("hidden") }
+            note.text = when {
+                editing -> getString(R.string.apps_editing)
+                hidden > 0 -> getString(R.string.apps_hidden, hidden)
+                else -> ""
+            }
+            eye.alpha = if (editing) 1f else 0.6f
+            eye.setBackgroundResource(if (editing) R.drawable.quick_on else 0)
+            if (boxApps.length() == 0 && boxGames.length() == 0) {
+                list.addView(TextView(this).apply { setText(R.string.apps_none); setTextColor(getColor(R.color.grey)); textSize = 14f })
+                return
+            }
+            // an app or a game: opens it, or while choosing, hides it or shows it again
+            fun known(items: JSONArray, key: (JSONObject) -> Pair<String, String>) = each(items)
+                .filter { editing || !it.optBoolean("hidden") }
+                .map { item ->
+                    val (app, page) = key(item)
+                    val away = item.optBoolean("hidden")
+                    tile(item.optString("name"), item.optString("note"), picture(item.optString("svg"), item.optString("name"), item.optString("colour"), art),
+                        if (!editing) 0 else if (away) R.drawable.ic_eye_off else R.drawable.ic_eye, away) {
+                        if (editing) link?.hide(app, page, !away) else { link?.open(app, page); dialog.dismiss() }
+                    }
+                }
+            val apps = known(boxApps) { Pair(it.optString("id"), "") }
+            if (apps.isNotEmpty()) { heading(R.string.apps_title); rows(apps) }
+            val games = known(boxGames) { Pair("games", it.optString("page")) }
+            if (games.isNotEmpty()) { heading(R.string.games_title); rows(games) }
+
+            heading(R.string.links_title)
+            val own = each(boxLinks).map { item ->
+                tile(item.optString("name"), item.optString("note"), picture("", item.optString("name"), item.optString("colour"), art), if (editing) R.drawable.ic_close else 0, false) {
+                    if (editing) link?.linkRemove(item.optString("id")) else { link?.open("link", item.optString("id")); dialog.dismiss() }
+                }
+            }
+            rows(own + tile(getString(R.string.link_add), getString(R.string.link_add_note), null, 0, false) { linkSheet() })
+        }
+
+        eye.setOnClickListener { haptics.click(); editing = !editing; fill() }
+        fill()
+
+        // The pane never covers the whole screen, so a tap above it closes it.
+        val scroll = view.findViewById<android.widget.ScrollView>(R.id.appsScroll)
+        scroll.layoutParams = scroll.layoutParams.apply { height = (resources.displayMetrics.heightPixels * 0.62f).toInt() }
+        // Dragging the heading down closes it, and so does pulling the list down from its top.
+        view.findViewById<View>(R.id.appsTop).setOnTouchListener { _, e -> sheet.pull(e, true); true }
+        scroll.setOnTouchListener { _, e -> sheet.pull(e, false, scroll.scrollY == 0) }
+        appsFill = { fill() }
+        link?.shortcuts()   // the box may have something new since the list was last sent
+
+        dialog.setOnDismissListener { appsDialog = null; appsFill = null }
+        appsDialog = dialog
+        dialog.show()
+    }
+
+    /** A new web address for the box to keep. The box checks it and tells every phone. */
+    private fun linkSheet() {
+        val view = layoutInflater.inflate(R.layout.link_add, null)
+        val address = view.findViewById<EditText>(R.id.linkUrl)
+        val name = view.findViewById<EditText>(R.id.linkName)
+        val dialog = Sheet(this, view).dialog
+        fun save() {
+            val url = address.text.toString().trim()
+            if (url.isEmpty()) return
+            link?.linkAdd(name.text.toString().trim(), url)
+            dialog.dismiss()
+        }
+        view.findViewById<View>(R.id.linkSave).setOnClickListener { haptics.click(); save() }
+        name.setOnEditorActionListener { _, _, _ -> save(); true }
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        dialog.show()
+        address.requestFocus()
+    }
+
+    override fun onVolume(level: Int, muted: Boolean) {
+        // what the box says about a moment ago must not pull the slider out from under a finger, or back after it lets go
+        val own = sliding || android.os.SystemClock.uptimeMillis() - volumeSent < 700
+        if (!own) { volumeBar.progress = level; volumeLevel.text = level.toString() }
+        muteButton.setImageResource(if (muted) R.drawable.ic_volume_off else R.drawable.ic_volume)
+        volumeBar.alpha = if (muted) 0.4f else 1f
+        volumeLevel.alpha = if (muted) 0.4f else 1f
     }
 
     override fun onWifi(status: JSONObject, networks: JSONArray) { wifiShow?.invoke(status, networks) }
@@ -896,6 +1202,7 @@ class MainActivity : ComponentActivity(), BoxLink.Listener, BleSetup.Listener {
     override fun onUp() {
         up = true
         showRemote(); showStatus(); sharePlace(); sendLink()
+        link?.shortcuts()
         if (!pointerOn) link?.pointer(false)
         // a box with no Wi-Fi yet: go straight to choosing one
         if (link?.needsWifi == true) wifiSheet()
@@ -927,6 +1234,7 @@ class MainActivity : ComponentActivity(), BoxLink.Listener, BleSetup.Listener {
                 if (motion.available && settings.getBoolean("pointer", true)) setPointer(true)
             }
         }
+        if (app != nowApp) { nowApp = app; showStatus() }
         power.isSelected = tvOn
         // the button glows green while the TV is on
         power.elevation = (if (tvOn) 14 else 4) * resources.displayMetrics.density

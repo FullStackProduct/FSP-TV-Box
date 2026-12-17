@@ -45,6 +45,30 @@ async function load() {
   if (first) first.focus();
 }
 
+// Web addresses the people here saved: a row of small buttons under the apps.
+// Drawn again only when the list changes, so the selection is not lost.
+const links = document.getElementById('links');
+let linksShown = '';
+function showLinks(list) {
+  const now = JSON.stringify(list || []);
+  if (now === linksShown) return;
+  linksShown = now;
+  const had = links.contains(document.activeElement);
+  links.hidden = !list || !list.length;
+  links.replaceChildren(...(list || []).map((l) => {
+    const b = document.createElement('button');
+    b.className = 'link';
+    b.style.setProperty('--c', l.colour);
+    const letter = document.createElement('i'); letter.textContent = l.name.charAt(0).toUpperCase();
+    const name = document.createElement('b'); name.textContent = l.name;
+    b.append(letter, name);
+    b.addEventListener('click', () => fetch('/api/open?app=link&page=' + encodeURIComponent(l.id)));
+    b.addEventListener('mousemove', () => b.focus());
+    return b;
+  }));
+  if (had) (links.querySelector('button') || tiles.querySelector('button')).focus();
+}
+
 // the guide: opened with the ? in the corner, closed by pressing anything
 const help = document.getElementById('help');
 const guide = document.getElementById('guide');
@@ -63,7 +87,7 @@ let lastTile = null;
 document.addEventListener('keydown', (e) => {
   if (saverOn()) return;
   if (!guide.hidden) { e.preventDefault(); showGuide(false); return; }
-  const all = [...tiles.querySelectorAll('button')];
+  const all = [...tiles.querySelectorAll('button'), ...links.querySelectorAll('button')];
   if (document.activeElement === help || document.activeElement === setup) {
     const onHelp = document.activeElement === help;
     if (e.key === 'ArrowUp' || (e.key === 'ArrowLeft' && !onHelp)) { e.preventDefault(); (lastTile || all[all.length - 1]).focus(); }
@@ -314,12 +338,17 @@ function waitingFor(i, w, reach) {
   }
 }
 
-let lastRemotes = -1;
+let lastRemotes = -1, hiddenShown = null;
 async function info() {
   try {
     const i = await (await fetch('/api/info')).json();
     document.getElementById('name').textContent = i.name;
     look(i.settings);
+    showLinks(i.links);
+    // an app was hidden or shown again from the phone: lay the tiles out again
+    const put = (i.hidden || []).join();
+    if (hiddenShown !== null && put !== hiddenShown) load();
+    hiddenShown = put;
     // with no real TV to switch off, the screen goes dark instead
     document.getElementById('standby').hidden = !(i.tv && !i.tv.real && i.tv.power === 'off');
     // No phone yet: the waiting screen with the code to scan covers the home screen.

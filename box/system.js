@@ -59,6 +59,33 @@ class System {
     // from the desktop altogether cannot always be undone without restarting it.
     return new Promise((resolve) => execFile('wlopm', [on ? '--on' : '--off', '*'], { timeout: 8000 }, (err) => resolve(!err)));
   }
+
+  // How loud the box is, 0 to 100, through PipeWire (wpctl). The TV has a volume
+  // of its own on top of this. Anywhere but on a box the number is only kept.
+  volume() {
+    if (!this.real) return Promise.resolve(this.loud || (this.loud = { level: 100, muted: false }));
+    return new Promise((resolve) => execFile('wpctl', ['get-volume', '@DEFAULT_AUDIO_SINK@'], { timeout: 4000 }, (err, out) => {
+      const m = /Volume:\s*([0-9.]+)/.exec(String(out || ''));
+      resolve(m ? { level: Math.round(Number(m[1]) * 100), muted: /MUTED/.test(out) } : null);
+    }));
+  }
+
+  // change is { level: 0..100 } and/or { muted: true | false }
+  setVolume(change) {
+    const level = typeof change.level === 'number' ? Math.max(0, Math.min(100, Math.round(change.level))) : null;
+    const muted = typeof change.muted === 'boolean' ? change.muted : null;
+    if (!this.real) {
+      this.loud = { level: level ?? (this.loud || { level: 100 }).level, muted: muted ?? (level !== null ? false : !!(this.loud || {}).muted) };
+      return Promise.resolve(this.loud);
+    }
+    const run = (args) => new Promise((resolve) => execFile('wpctl', args, { timeout: 4000 }, () => resolve()));
+    return (async () => {
+      if (level !== null) await run(['set-volume', '@DEFAULT_AUDIO_SINK@', (level / 100).toFixed(2)]);
+      // turning the volume up or down also ends a mute
+      if (muted !== null || level !== null) await run(['set-mute', '@DEFAULT_AUDIO_SINK@', muted ? '1' : '0']);
+      return this.volume();
+    })();
+  }
 }
 
 module.exports = { System };

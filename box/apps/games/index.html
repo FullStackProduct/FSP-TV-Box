@@ -24,7 +24,7 @@
 </style>
 </head>
 <body>
-<div class="label">Games / 06</div>
+<div class="label" id="count">Games / 06</div>
 <h1>Pick a game</h1>
 <div class="games" id="games">
   <button class="game" data-go="snake.html" style="--c: #14C8A0">
@@ -54,18 +54,26 @@
 </div>
 <script>
 // The list of games. Left and right move, OK opens, back goes home.
-const games = [...document.querySelectorAll('.game')];
+let games = [...document.querySelectorAll('.game')];
 for (const g of games) {
   g.addEventListener('click', () => { sessionStorage.setItem('game', g.dataset.go); location.href = g.dataset.go; });
   g.addEventListener('mousemove', () => g.focus());
 }
+// games hidden from the phone are left out
+fetch('/api/info').then((r) => r.json()).then((i) => {
+  const put = i.hidden || [];
+  for (const g of games) if (put.includes('games/' + g.dataset.go)) g.remove();
+  games = games.filter((g) => g.isConnected);
+  document.getElementById('count').textContent = 'Games / ' + String(games.length).padStart(2, '0');
+  if (!games.includes(document.activeElement) && games[0]) games[0].focus();
+}).catch(() => {});
 // coming back from a game, the one that was played is still selected
 (games.find((g) => g.dataset.go === sessionStorage.getItem('game')) || games[0]).focus();
 window.addEventListener('keydown', (e) => {
   const i = games.indexOf(document.activeElement);
   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
     e.preventDefault();
-    games[Math.max(0, Math.min(games.length - 1, (i < 0 ? 0 : i) + (e.key === 'ArrowRight' ? 1 : -1)))].focus();
+    if (games.length) games[Math.max(0, Math.min(games.length - 1, (i < 0 ? 0 : i) + (e.key === 'ArrowRight' ? 1 : -1)))].focus();
   } else if (e.key === 'Escape' || e.key === 'Backspace') {
     e.preventDefault();
     fetch('/api/home');

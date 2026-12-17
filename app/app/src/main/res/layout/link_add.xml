@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="24dp"
+    android:paddingTop="22dp"
+    android:paddingBottom="28dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-black"
+        android:text="@string/link_new"
+        android:textColor="@color/paper"
+        android:textSize="20sp" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="@string/link_note"
+        android:textColor="@color/grey"
+        android:textSize="14sp" />
+
+    <EditText
+        android:id="@+id/linkUrl"
+        android:layout_width="match_parent"
+        android:layout_height="54dp"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/field"
+        android:hint="@string/link_url"
+        android:imeOptions="actionNext|flagNoExtractUi"
+        android:importantForAutofill="no"
+        android:inputType="textUri"
+        android:maxLength="500"
+        android:paddingHorizontal="16dp"
+        android:singleLine="true"
+        android:textColor="@color/paper"
+        android:textColorHint="#5A6377"
+        android:textSize="17sp" />
+
+    <EditText
+        android:id="@+id/linkName"
+        android:layout_width="match_parent"
+        android:layout_height="54dp"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/field"
+        android:hint="@string/link_name"
+        android:imeOptions="actionDone|flagNoExtractUi"
+        android:importantForAutofill="no"
+        android:inputType="textCapWords|textNoSuggestions"
+        android:maxLength="24"
+        android:paddingHorizontal="16dp"
+        android:singleLine="true"
+        android:textColor="@color/paper"
+        android:textColorHint="#5A6377"
+        android:textSize="17sp" />
+
+    <TextView
+        android:id="@+id/linkSave"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/primary"
+        android:clickable="true"
+        android:focusable="true"
+        android:fontFamily="sans-serif-medium"
+        android:gravity="center"
+        android:text="@string/link_save"
+        android:textColor="@color/ink"
+        android:textSize="17sp" />
+</LinearLayout>

@@ -53,6 +53,12 @@ class BoxLink(private var box: Box, private val listener: Listener, private val 
         /** The box is about to join [ssid]. With [away] it leaves the network this phone is talking to it on. */
         fun onWifiJoining(ssid: String, away: Boolean)
         fun onWifiResult(ok: Boolean, error: String)
+        /** How loud the box is, 0 to 100. */
+        fun onVolume(level: Int, muted: Boolean)
+        /** The apps and games on the box, each with a name, a note, a colour and its picture as SVG text. */
+        fun onShortcuts(apps: JSONArray, games: JSONArray, links: JSONArray)
+        /** The box did not take the web address it was given. */
+        fun onLinkRefused()
     }
 
     /** True when the box has no Wi-Fi yet and is waiting to be given one. */
@@ -161,6 +167,7 @@ class BoxLink(private var box: Box, private val listener: Listener, private val 
                 if (token.isNotEmpty()) box = box.copy(token = token, code = "")
                 box = box.copy(name = m.optString("name", box.name))
                 m.optJSONObject("settings")?.let { listener.onSettings(it) }
+                m.optJSONObject("volume")?.let { listener.onVolume(it.optInt("level", 100), it.optBoolean("muted")) }
                 listener.onPaired(box)
                 listener.onUp()
             }
@@ -171,6 +178,9 @@ class BoxLink(private var box: Box, private val listener: Listener, private val 
             "wifi-result" -> listener.onWifiResult(m.optBoolean("ok"), m.optString("error"))
             "players" -> listener.onPlayers(m.optInt("you", 1), m.optInt("count", 1))
             "settings" -> m.optJSONObject("settings")?.let { listener.onSettings(it) }
+            "shortcuts" -> listener.onShortcuts(m.optJSONArray("apps") ?: JSONArray(), m.optJSONArray("games") ?: JSONArray(), m.optJSONArray("links") ?: JSONArray())
+            "link-refused" -> listener.onLinkRefused()
+            "volume" -> listener.onVolume(m.optInt("level", 100), m.optBoolean("muted"))
             "pong" -> listener.onLag(SystemClock.elapsedRealtime() - m.optLong("n"))
         }
     }
@@ -183,6 +193,15 @@ class BoxLink(private var box: Box, private val listener: Listener, private val 
 
     fun move(dx: Float, dy: Float) = send(JSONObject().put("t", "move").put("dx", dx.toDouble()).put("dy", dy.toDouble()))
     fun scroll(dx: Float, dy: Float) = send(JSONObject().put("t", "scroll").put("dx", dx.toDouble()).put("dy", dy.toDouble()))
+    fun shortcuts() = say("shortcuts")
+    fun linkAdd(name: String, url: String) = send(JSONObject().put("t", "link-add").put("name", name).put("url", url))
+    fun linkRemove(id: String) = send(JSONObject().put("t", "link-remove").put("id", id))
+    /** Hide an app, or one game when page is given, from the TV and from every phone. */
+    fun hide(app: String, page: String, hidden: Boolean) = send(JSONObject().put("t", "hide").put("app", app).put("page", page).put("hidden", hidden))
+    fun open(app: String, page: String = "") = send(JSONObject().put("t", "open").put("app", app).put("page", page))
+    fun volumeBy(step: Int) = send(JSONObject().put("t", "volume").put("by", step))
+    fun volumeTo(level: Int) = send(JSONObject().put("t", "volume").put("level", level))
+    fun mute() = send(JSONObject().put("t", "volume").put("mute", "toggle"))
     fun key(name: String) = send(JSONObject().put("t", "key").put("key", name))
     fun text(s: String) = send(JSONObject().put("t", "text").put("text", s))
     fun place(lat: Double, lon: Double, name: String) = send(JSONObject().put("t", "place").put("lat", lat).put("lon", lon).put("name", name))

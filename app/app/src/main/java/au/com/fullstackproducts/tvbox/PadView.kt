@@ -28,7 +28,9 @@ import kotlin.math.min
  * Each of these gives a short buzz.
  *
  * The pad is square and can sit higher or lower on the screen: drag the grip in its
- * top right corner up or down.
+ * top right corner up or down. It shares its room with a tray of buttons. Dragged
+ * past the middle the two change places, so the pad can go all the way to the bottom
+ * with the buttons above it.
  */
 class PadView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
 
@@ -39,7 +41,13 @@ class PadView @JvmOverloads constructor(context: Context, attrs: AttributeSet? =
     var onBack: (() -> Unit)? = null
 
     /** Called when the pad has been dragged to a new place. */
-    var onMoved: ((position: Float) -> Unit)? = null
+    var onMoved: ((position: Float, trayAbove: Boolean) -> Unit)? = null
+
+    /** The buttons that share the room with the pad. They sit under it, or above it when trayAbove is set. */
+    var tray: View? = null
+        set(value) { field = value; requestLayout() }
+    var trayAbove = false
+        set(value) { field = value; place() }
 
     /** Where the pad sits in the room it has: 0 is the top, 1 the bottom. */
     var position = 1f
@@ -98,6 +106,7 @@ class PadView @JvmOverloads constructor(context: Context, attrs: AttributeSet? =
     private var moving = false       // being dragged by its grip
     private var grabY = 0f
     private var grabAt = 0f
+    private var ticked = 0f
     private var flash: Tap? = null   // the part that lights up for a moment after a tap
 
     private val longPress = Runnable {
@@ -112,7 +121,7 @@ class PadView @JvmOverloads constructor(context: Context, attrs: AttributeSet? =
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
         val w = MeasureSpec.getSize(widthSpec)
         var h = w + (SHADOW_ROOM * density).toInt()
-        if (MeasureSpec.getMode(heightSpec) != MeasureSpec.UNSPECIFIED) h = min(h, MeasureSpec.getSize(heightSpec))
+        if (MeasureSpec.getMode(heightSpec) != MeasureSpec.UNSPECIFIED) h = min(h, MeasureSpec.getSize(heightSpec) - (tray?.measuredHeight ?: 0))
         setMeasuredDimension(w, h)
     }
 
@@ -122,10 +131,25 @@ class PadView @JvmOverloads constructor(context: Context, attrs: AttributeSet? =
     }
 
     /** The room left over above or below the pad. */
-    private fun room() = (((parent as? View)?.height ?: 0) - height).coerceAtLeast(0).toFloat()
+    private fun room() = (whole() - trayHeight()).coerceAtLeast(0f)
+
+    /** How far the pad could go if the tray were not there. */
+    private fun whole() = (((parent as? View)?.height ?: 0) - height).coerceAtLeast(0).toFloat()
+    private fun trayHeight() = (tray?.height ?: 0).toFloat()
+    private fun top() = if (trayAbove) trayHeight() else 0f
+    private fun trayAt() = if (trayAbove) 0f else ((parent as? View)?.height ?: 0) - trayHeight()
 
     private fun place() {
-        if (!moving) translationY = position * room()
+        if (moving) return
+        translationY = top() + position * room()
+        tray?.let { it.animate().cancel(); it.translationY = trayAt() }
+    }
+
+    /** The pad passed the middle: the tray slides to the other side of it. */
+    private fun swap(above: Boolean) {
+        trayAbove = above   // place() leaves things alone while the pad is being dragged
+        tray?.animate()?.translationY(trayAt())?.setDuration(200)?.setInterpolator(android.view.animation.DecelerateInterpolator())?.start()
+        haptics.heavy()
     }
 
     private fun onGrip(x: Float, y: Float) = x > width - GRIP * density && y < GRIP * density
@@ -233,6 +257,7 @@ class PadView @JvmOverloads constructor(context: Context, attrs: AttributeSet? =
                     moving = true
                     grabY = e.rawY
                     grabAt = translationY
+                    ticked = translationY
                     parent.requestDisallowInterceptTouchEvent(true)
                     haptics.tick()
                     invalidate()
@@ -246,7 +271,12 @@ class PadView @JvmOverloads constructor(context: Context, attrs: AttributeSet? =
             }
             MotionEvent.ACTION_MOVE -> {
                 if (moving) {
-                    translationY = (grabAt + e.rawY - grabY).coerceIn(0f, room())
+                    translationY = (grabAt + e.rawY - grabY).coerceIn(0f, whole())
+                    // a tick for each stretch it travels, and the tray changes sides at the middle
+                    if (abs(translationY - ticked) > MOVE_TICK * density) { ticked = translationY; haptics.tick() }
+                    val middle = whole() / 2f
+                    if (!trayAbove && translationY > middle + SWAP_PLAY * density) swap(true)
+                    else if (trayAbove && translationY < middle - SWAP_PLAY * density) swap(false)
                     return true
                 }
                 if (!dragging && !wentBack && hypot(e.x - downX, e.y - downY) > slop) {
@@ -288,15 +318,20 @@ class PadView @JvmOverloads constructor(context: Context, attrs: AttributeSet? =
     /** The pad was let go of: it stays where it is, and that is passed on to be remembered. */
     private fun drop(): Boolean {
         moving = false
+        // it settles in the room it has on its side of the tray
         val room = room()
-        position = if (room > 0f) translationY / room else position
+        val rest = translationY.coerceIn(top(), top() + room)
+        position = if (room > 0f) (rest - top()) / room else position
+        animate().translationY(rest).setDuration(160).start()
         haptics.click()
-        onMoved?.invoke(position)
+        onMoved?.invoke(position, trayAbove)
         invalidate()
         return true
     }
 
     private companion object {
+        const val MOVE_TICK = 14f           // dp the pad travels between ticks while it is dragged
+        const val SWAP_PLAY = 14f           // dp past the middle before the tray changes sides
         const val SHADOW_ROOM = 12f         // dp below the pad for its shadow
         const val GRIP = 60f                // dp, the size of the corner that moves the pad
         const val HOLD_MS = 550L

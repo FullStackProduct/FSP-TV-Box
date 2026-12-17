@@ -42,8 +42,34 @@ const REF_WIDTH = 1920;   // the phone sends pointer movement as if the screen w
 const APPS = JSON.parse(fs.readFileSync(path.join(__dirname, 'apps.json'), 'utf8'));
 // the setup menu is an app too, but it is opened from the gear on the home screen and has no tile
 APPS.push({ id: 'setup', name: 'Setup', url: '/apps/setup/', input: 'arrows', hidden: true });
-const tiles = () => APPS.filter((a) => !a.hidden).map(({ id, name, note, colour, input, icon }) => ({ id, name, note, colour, input, icon }));
+// apps and games somebody chose to hide from the phone: an app's id, or games/ and the game's page
+const put = new Set();
+const tiles = (all) => APPS.filter((a) => !a.hidden && (all || !put.has(a.id))).map(({ id, name, note, colour, input, icon }) => ({ id, name, note, colour, input, icon }));
 const INJECT = fs.readFileSync(path.join(__dirname, 'inject.js'), 'utf8');
+
+// The games are read from their own menu page, so a game added there is also
+// offered on the phone: one button per game, with its page, colour, picture,
+// name and a line about it.
+const GAMES = [];
+try {
+  const menu = fs.readFileSync(path.join(__dirname, 'apps', 'games', 'index.html'), 'utf8');
+  const button = /<button class="game" data-go="([\w-]+\.html)" style="--c: (#[0-9A-Fa-f]{3,8})">\s*(<svg[\s\S]*?<\/svg>)?\s*<b>([^<]*)<\/b><span>([^<]*)<\/span>/g;
+  for (const m of menu.matchAll(button)) GAMES.push({ page: m[1], colour: m[2], svg: m[3] || '', name: m[4], note: m[5] });
+} catch (e) { /* no games on this box */ }
+
+// What the phone shows as shortcuts: every app on the home screen, every game,
+// each with its picture as SVG text, and the web addresses the people here have
+// saved. Read when asked, so it is never stale.
+function shortcuts() {
+  const picture = (file) => { try { return fs.readFileSync(path.join(__dirname, 'home', 'icons', path.basename(file || '')), 'utf8'); } catch (e) { return ''; } };
+  const whole = (svg) => (svg && !svg.includes('xmlns=') ? svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"') : svg);
+  return {
+    t: 'shortcuts',
+    apps: tiles(true).map((a) => ({ id: a.id, name: a.name, note: a.note, colour: a.colour, svg: whole(picture(a.icon)), hidden: put.has(a.id) })),
+    games: GAMES.map((g) => ({ ...g, svg: whole(g.svg), hidden: put.has('games/' + g.page) })),
+    links,
+  };
+}
 
 // A link sent from the phone is treated as an app of its own, steered with the pointer.
 const LINK = { id: 'link', input: 'pointer' };
@@ -140,12 +166,19 @@ const screenApi = {
     return true;
   },
 
-  async open(id) {
+  // page: one game, to go straight to it past the games menu
+  async open(id, page) {
+    if (id === LINK.id) {
+      // one of the saved web addresses
+      const link = links.find((l) => l.id === page);
+      return link ? this.showLink(link.url) : false;
+    }
     const app = APPS.find((a) => a.id === id);
     if (!app) return false;
     state.app = app.id;
+    const url = id === 'games' && GAMES.some((g) => g.page === page) ? app.url + page : app.url;
     await browser.send('Emulation.setUserAgentOverride', { userAgent: app.userAgent || defaultAgent });
-    await browser.send('Page.navigate', { url: app.url.startsWith('/') ? 'http://127.0.0.1:' + PORT + app.url : app.url });
+    await browser.send('Page.navigate', { url: url.startsWith('/') ? 'http://127.0.0.1:' + PORT + url : url });
     return true;
   },
 
@@ -244,6 +277,10 @@ const system = new System({ root: ROOT, real: process.platform === 'linux' && fl
 const wifi = new Wifi({ real: process.platform === 'linux' && flag('kiosk') });
 const bluetooth = new BluetoothSetup({ real: wifi.real });
 
+// How loud the box is. A new box is at full volume and the TV's own volume does
+// the rest: sound systems start much lower, which makes a quiet box.
+const loud = { level: 100, muted: false };
+
 // How the home screen looks. Changed from the phone, kept between restarts.
 const settingsFile = path.join(LOCAL, 'settings.json');
 const CHOICES = {
@@ -258,8 +295,9 @@ try {
   const saved = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
   for (const key of Object.keys(CHOICES)) if (CHOICES[key].includes(saved[key])) settings[key] = saved[key];
   if (typeof saved.name === 'string' && saved.name.trim()) NAME = saved.name.trim().slice(0, 24);
+  if (typeof saved.volume === 'number') loud.level = Math.max(0, Math.min(100, Math.round(saved.volume)));
 } catch (e) { /* the defaults */ }
-const saveSettings = () => { fs.mkdirSync(LOCAL, { recursive: true }); fs.writeFileSync(settingsFile, JSON.stringify({ ...settings, name: NAME })); };
+const saveSettings = () => { fs.mkdirSync(LOCAL, { recursive: true }); fs.writeFileSync(settingsFile, JSON.stringify({ ...settings, name: NAME, volume: loud.level })); };
 
 function setSetting(key, value) {
   if (!Object.hasOwn(CHOICES, key) || !CHOICES[key].includes(value)) return;
@@ -271,12 +309,85 @@ function setSetting(key, value) {
 let tokens = [];
 try { tokens = JSON.parse(fs.readFileSync(tokenFile, 'utf8')); } catch (e) { /* none yet */ }
 
+// ---------------------------------------------------------------- saved web addresses
+
+// Shortcuts the people here made themselves: a name and a web address, opened in
+// the browser like a link sent from the phone. They can be added and removed on
+// the phone and in the setup menu, and both show the same list, kept on the box.
+const linksFile = path.join(LOCAL, 'links.json');
+const LINK_COLOURS = ['#14C8A0', '#2F80FF', '#FFC533', '#FF5A1F', '#B9A7FF'];
+const MAX_LINKS = 12;
+let links = [];
+try {
+  const saved = JSON.parse(fs.readFileSync(linksFile, 'utf8'));
+  for (const l of Array.isArray(saved) ? saved : []) {
+    const good = tidyLink(l.name, l.url);
+    if (good && links.length < MAX_LINKS) links.push({ id: String(l.id || crypto.randomBytes(4).toString('hex')), ...good, colour: LINK_COLOURS[links.length % LINK_COLOURS.length] });
+  }
+} catch (e) { /* none yet */ }
+
+// "abc.net.au/news" is enough: https is assumed. Only web pages, nothing else.
+function tidyLink(name, address) {
+  let text = String(address || '').trim().slice(0, 500);
+  if (!text || /\s/.test(text)) return null;
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(text)) text = 'https://' + text;
+  let url;
+  try { url = new URL(text); } catch (e) { return null; }
+  if ((url.protocol !== 'http:' && url.protocol !== 'https:') || !url.hostname.includes('.')) return null;
+  const host = url.hostname.replace(/^www\./, '');
+  const given = typeof name === 'string' ? name.trim().slice(0, 24) : '';
+  return { name: given || host.charAt(0).toUpperCase() + host.slice(1, 24), url: url.href, note: host };
+}
+
+// every phone hears when the shortcuts change, whoever changed them
+function tellShortcuts() {
+  const msg = JSON.stringify(shortcuts());
+  for (const c of clients) if (c.ok && c.ws.readyState === 1) c.ws.send(msg);
+}
+
+function linksChanged() {
+  links.forEach((l, n) => { l.colour = LINK_COLOURS[n % LINK_COLOURS.length]; });
+  fs.mkdirSync(LOCAL, { recursive: true });
+  fs.writeFileSync(linksFile, JSON.stringify(links.map(({ id, name, url }) => ({ id, name, url }))));
+  tellShortcuts();
+}
+
+// Hiding an app or a game takes it off the home screen, the games menu and the
+// phone's list. It is still on the box and comes back when it is shown again.
+const putFile = path.join(LOCAL, 'hidden.json');
+const canHide = (key) => APPS.some((a) => !a.hidden && a.id === key) || GAMES.some((g) => 'games/' + g.page === key);
+try { for (const key of JSON.parse(fs.readFileSync(putFile, 'utf8'))) if (canHide(key)) put.add(key); } catch (e) { /* nothing hidden */ }
+
+function hide(key, hidden) {
+  if (!canHide(key) || put.has(key) === !!hidden) return;
+  if (hidden) put.add(key); else put.delete(key);
+  fs.mkdirSync(LOCAL, { recursive: true });
+  fs.writeFileSync(putFile, JSON.stringify([...put]));
+  tellShortcuts();
+}
+
+function addLink(name, address) {
+  const good = tidyLink(name, address);
+  if (!good || links.length >= MAX_LINKS) return false;
+  const same = links.find((l) => l.url === good.url);
+  if (same) same.name = good.name; else links.push({ id: crypto.randomBytes(4).toString('hex'), ...good });
+  linksChanged();
+  return true;
+}
+
+function removeLink(id) {
+  const before = links.length;
+  links = links.filter((l) => l.id !== id);
+  if (links.length !== before) linksChanged();
+}
+
 // ---------------------------------------------------------------- the setup menu
 
 // everything the setup menu shows, in one go
 function setupInfo() {
   return {
     name: NAME, settings, choices: CHOICES,
+    links, linksFull: links.length >= MAX_LINKS, hidden: put.size,
     system: system.info(media.roots().map((r) => r.dir)),
     network: { addresses: addresses(), lan: lanOn, port: LAN_PORT, wifi: wifi.view() },
     vpn: vpn.status(),
@@ -306,6 +417,9 @@ async function setupDo(m) {
     case 'vpn-sign-out': await vpn.signOut(); break;
     case 'vpn-place': await vpn.place(m.place); break;
     case 'vpn': await vpn.set(!!m.on); break;
+    case 'link-add': if (!addLink(m.name, m.url)) return { ...setupInfo(), refused: true }; break;
+    case 'link-remove': removeLink(String(m.id)); break;
+    case 'show-all': for (const key of [...put]) hide(key, false); break;
     case 'wifi-setup': await enterSetup(); break;
     case 'wifi-forget': await wifi.forget(); known = false; await enterSetup(); break;
   }
@@ -362,12 +476,46 @@ function leave(c) {
   clients.delete(c);
   if (c.player) players();
 }
+// The phone turns the volume up or down by steps, sets it, or mutes. Every phone
+// hears the new level, and the page on the TV shows it for a moment.
+let saveLoud = null;
+// The level is changed here at once, shown on the TV and told to the phones, and
+// the sound itself follows: a finger dragging a slider sends many levels a second,
+// and only the newest one is worth setting. The phone that sent a level is not told
+// it back, or its slider would be pulled to where the finger was a moment ago.
+let loudBusy = false, loudAgain = false;
+async function applyLoud() {
+  if (loudBusy) { loudAgain = true; return; }
+  loudBusy = true;
+  do {
+    loudAgain = false;
+    await system.setVolume({ level: loud.level, muted: loud.muted }).catch(() => {});
+  } while (loudAgain);
+  loudBusy = false;
+}
+
+async function setLoud(m, from) {
+  const before = loud.level + ' ' + loud.muted;
+  const level = typeof m.by === 'number' ? loud.level + Math.max(-20, Math.min(20, m.by)) : typeof m.level === 'number' ? m.level : null;
+  if (level !== null) { loud.level = Math.max(0, Math.min(100, Math.round(level))); loud.muted = false; }   // turning it up or down also ends a mute
+  if (m.mute === 'toggle') loud.muted = !loud.muted;
+  else if (typeof m.mute === 'boolean') loud.muted = m.mute;
+  if (loud.level + ' ' + loud.muted === before) return;
+  const dragged = typeof m.level === 'number' && typeof m.by !== 'number' && m.mute === undefined;
+  const msg = JSON.stringify({ t: 'volume', ...loud });
+  for (const c of clients) if (c.ok && c.ws.readyState === 1 && !(dragged && c === from)) c.ws.send(msg);
+  browser.fire('Runtime.evaluate', { expression: 'window.__tvboxVolume && window.__tvboxVolume(' + loud.level + ',' + loud.muted + ')' });
+  clearTimeout(saveLoud);
+  saveLoud = setTimeout(saveSettings, 1500);
+  applyLoud();
+}
+
 const toGame = (player, what) => browser.fire('Runtime.evaluate', { expression: 'window.__tvboxInput && window.__tvboxInput(' + JSON.stringify({ player, ...what }) + ')' });
 
 function welcome(c, token) {
   c.ok = true;
   seat(c);
-  c.ws.send(JSON.stringify({ t: 'welcome', name: NAME, token, settings, player: c.player, apps: tiles(), wifi: wifi.view() }));
+  c.ws.send(JSON.stringify({ t: 'welcome', name: NAME, token, settings, volume: loud, player: c.player, apps: tiles(true), wifi: wifi.view() }));
   c.ws.send(JSON.stringify(publicState()));
 }
 
@@ -412,12 +560,17 @@ function onMessage(c, raw) {
     case 'text': return typeof m.text === 'string' && screenApi.text(m.text);
     case 'home': return screenApi.home().catch(() => {});
     case 'back': return screenApi.back();
-    case 'open': return typeof m.app === 'string' && screenApi.open(m.app).catch(() => {});
+    case 'open': return typeof m.app === 'string' && screenApi.open(m.app, typeof m.page === 'string' ? m.page : '').catch(() => {});
+    case 'shortcuts': return say(c, shortcuts());
+    case 'link-add': return addLink(m.name, m.url) || say(c, { t: 'link-refused' });
+    case 'link-remove': return removeLink(String(m.id));
+    case 'hide': return hide(typeof m.page === 'string' && m.page ? 'games/' + m.page : String(m.app), m.hidden !== false);
     case 'show': return typeof m.url === 'string' && screenApi.showLink(m.url).catch(() => {});
     case 'tv': return power(m.power);
     case 'set': return setSetting(m.key, m.value);
     case 'place': return weather.setPlace(m.lat, m.lon, m.name);
     case 'ping': return c.ws.send(JSON.stringify({ t: 'pong', n: m.n }));
+    case 'volume': return setLoud(m, c).catch(() => {});
     case 'wifi': return wifi.scan().then((networks) => say(c, { t: 'wifi', status: wifi.view(), networks }), () => {});
     case 'wifi-join': return typeof m.ssid === 'string' && joinFrom(c, m.ssid, typeof m.password === 'string' ? m.password : '');
   }
@@ -510,7 +663,7 @@ function handle(req, res) {
     // the home screen asks these; nothing outside the box may
     if (!isLocal(req)) return json(403, { error: 'only from the box itself' });
     if (url.pathname === '/api/apps') return json(200, tiles());
-    if (url.pathname === '/api/info') return json(200, { name: NAME, settings, tv: { power: tv.power, real: tv.real }, vpn: { on: vpn.now.on, place: vpn.now.place }, asleep, code: pairCode, lan: lanOn, port: LAN_PORT, addresses: addresses(), wifi: wifi.view(), remotes: [...clients].filter((c) => c.ok).length, players: [...clients].filter((c) => c.player).map((c) => c.player).sort() });
+    if (url.pathname === '/api/info') return json(200, { name: NAME, settings, hidden: [...put].sort(), links: links.map(({ id, name, note, colour }) => ({ id, name, note, colour })), tv: { power: tv.power, real: tv.real }, vpn: { on: vpn.now.on, place: vpn.now.place }, asleep, code: pairCode, lan: lanOn, port: LAN_PORT, addresses: addresses(), wifi: wifi.view(), remotes: [...clients].filter((c) => c.ok).length, players: [...clients].filter((c) => c.player).map((c) => c.player).sort() });
     if (url.pathname === '/api/setup') return json(200, setupInfo());
     if (url.pathname === '/api/setup/do') {
       // only the setup page itself may change things, not a website open in the same browser
@@ -533,7 +686,7 @@ function handle(req, res) {
       res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' });
       return res.end(qrSvg(pairLink()));
     }
-    if (url.pathname === '/api/open') return screenApi.open(url.searchParams.get('app')).then((ok) => json(ok ? 200 : 404, { ok }), () => json(500, { ok: false }));
+    if (url.pathname === '/api/open') return screenApi.open(url.searchParams.get('app'), url.searchParams.get('page') || '').then((ok) => json(ok ? 200 : 404, { ok }), () => json(500, { ok: false }));
     return json(404, { error: 'not found' });
   }
 
@@ -662,6 +815,7 @@ async function main() {
   }
   await screenApi.start();
   setInterval(() => screenApi.measure(), 5000).unref();
+  await system.setVolume({ level: loud.level, muted: false }).catch(() => {});
   await wifi.tidy();
   if (flag('wifi-setup')) await enterSetup();   // to look at the setup screen without pulling the network
   watchNetwork();

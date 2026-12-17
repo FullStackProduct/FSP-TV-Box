@@ -56,4 +56,5 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.13.0")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+    implementation("com.caverock:androidsvg-aar:1.4")
 }
