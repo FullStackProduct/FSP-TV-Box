@@ -3,4 +3,5 @@ libgl1-mesa-dri
 pipewire pipewire-pulse wireplumber
 fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji
 udiskie
+bluez python3-dbus python3-gi
 plymouth plymouth-themes

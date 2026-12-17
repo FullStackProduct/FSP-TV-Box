@@ -1,8 +1,8 @@
 <?xml version="1.0"?>
-<!-- No window frames, no desktop shortcuts: the browser is the only window. -->
+<!-- No window frames: the desktop says it draws them, so the browser leaves its own off, and then draws none. -->
 <labwc_config>
   <core>
-    <decoration>client</decoration>
+    <decoration>server</decoration>
     <gap>0</gap>
   </core>
   <keyboard>

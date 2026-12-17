@@ -11,4 +11,5 @@ on_chroot << EOF
 systemctl set-default graphical.target
 systemctl enable tvbox-screen.service
 systemctl disable getty@tty1.service
+adduser ${FIRST_USER_NAME} bluetooth
 EOF
