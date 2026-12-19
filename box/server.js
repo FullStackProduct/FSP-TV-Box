@@ -590,7 +590,7 @@ function onMessage(c, raw) {
   }
   if (!c.ok) return;
   // asleep, the box only listens for being woken and for questions about itself
-  if (asleep && !['tv', 'show', 'ping', 'wifi', 'wifi-join', 'place'].includes(m.t)) return;
+  if (asleep && !['tv', 'show', 'ping', 'wifi', 'wifi-join', 'place', 'shortcuts'].includes(m.t)) return;
 
   const n = (v) => (Number.isFinite(v) ? Math.max(-4000, Math.min(4000, v)) : 0);
   seat(c);

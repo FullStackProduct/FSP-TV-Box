@@ -23,9 +23,12 @@ What the remote does
 • Pointer. Aim the phone at the TV and a pointer follows your hand, for websites that were made for a mouse. Its speed and steadiness are adjustable.
 • Keyboard. When a text field is selected on the TV, the phone's keyboard comes up. Searching takes seconds.
 • TV power. Turn the TV on and off over HDMI.
+• Volume. A slider and a mute button for the box's sound.
+• Apps and shortcuts. Everything on the box in one panel. Hide what you do not use, hold to change the order, and add your own shortcuts to websites. The TV follows.
+• Video dial. While a video plays, draw circles around OK to wind it forwards or back. Faster circles wind faster.
 • Send to TV. Share a link from any app and it opens on the TV.
 • Games. Snake, Tennis, Bricks and more, played with the phone. A second phone joins as player two.
-• Setup. Change how the home screen looks from the phone.
+• Setup. Change how the home screen looks from the phone, and put a new box on your Wi-Fi over Bluetooth.
 
 Pairing
 
@@ -33,7 +36,7 @@ Scan the code on the TV once. After that the app finds the box by itself. The co
 
 Privacy
 
-No account, no advertising, no tracking. The app talks to your own box and to nothing else. The camera is used to scan the pairing code. Your rough location is optional and is only used to show the weather on the TV.
+No account, no advertising, no tracking. The app talks to your own box and to nothing else. The camera is used to scan the pairing code. Bluetooth is used once to give a new box your Wi-Fi details. Your rough location is optional and is only used to show the weather on the TV.
 
 Open source
 
@@ -71,5 +74,6 @@ Video: (add the link)
 | Does the app collect or share user data? | No data is collected by the developer or shared with third parties |
 | Approximate location | Used on the device and sent only to the user's own box. Optional |
 | Camera | Used on the device to scan a code. Nothing is stored or sent |
+| Bluetooth | Used on the device to find a new box and send it the Wi-Fi details. Not used for location |
 | Is data encrypted in transit? | Yes |
 | Can users ask for data to be deleted? | Nothing is held by the developer. "Forget this box" or uninstalling clears the phone |
