@@ -10,6 +10,16 @@ a text field is selected on the TV, and a pointer you aim by moving the phone.
 This is an early version. It runs as a simulation on a PC, with a browser window
 standing in for the TV. It has not run on the real hardware yet.
 
+## The video series
+
+The box is being designed and built in a series on the
+[Full Stack Products](https://www.youtube.com/@FullStackProducts) YouTube channel,
+from the requirements through the electronics, the enclosure and this software.
+
+- [Part 1: The idea](https://www.youtube.com/watch?v=FhcbAUTghHQ)
+
+More parts are added here as they come out.
+
 ## What is here
 
 | Folder | What it is |
