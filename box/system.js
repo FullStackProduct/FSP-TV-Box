@@ -16,10 +16,14 @@ function space(dir) {
   } catch (e) { return null; }
 }
 
+// the file a small helper on the box watches: the service may not set the Wi-Fi country itself
+const COUNTRY_FILE = '/run/tvbox/country';
+
 class System {
   constructor({ root, real }) {
     this.root = root;
     this.real = real;
+    this.country = (/cfg80211\.ieee80211_regdom=([A-Z]{2})/.exec(read('/proc/cmdline')) || [])[1] || '';
     this.version = JSON.parse(read(path.join(root, 'package.json')) || '{}').version || '';
   }
 
@@ -39,6 +43,30 @@ class System {
       storage: space(this.root),
       drives: drives.map((dir) => ({ name: path.basename(dir) || dir, ...(space(dir) || { total: 0, free: 0 }) })),
     };
+  }
+
+  // Where the box is, as a phone tells it: the time zone for the clock, and the
+  // country, which decides the Wi-Fi channels the box may use. Both are only
+  // changed on a box, and only when they differ from what it has.
+  async region({ zone, country }) {
+    const done = { zone: false, country: false };
+    if (!this.real) return done;
+    if (typeof zone === 'string' && /^[A-Za-z0-9_+-]+(\/[A-Za-z0-9_+-]+){0,2}$/.test(zone) && zone.length < 64 && fs.existsSync('/usr/share/zoneinfo/' + zone)) {
+      let now = '';
+      try { now = fs.readlinkSync('/etc/localtime').split('zoneinfo/')[1] || ''; } catch (e) { /* not a link */ }
+      if (now !== zone) done.zone = await new Promise((resolve) => execFile('timedatectl', ['set-timezone', zone], { timeout: 8000 }, (err) => resolve(!err)));
+    }
+    country = typeof country === 'string' ? country.toUpperCase() : '';
+    if (/^[A-Z]{2}$/.test(country) && country !== this.country) {
+      try {
+        fs.writeFileSync(COUNTRY_FILE, country + '\n');
+        this.country = country;
+        done.country = true;
+        // the helper needs a moment before the radio follows the new country
+        await new Promise((r) => setTimeout(r, 2000));
+      } catch (e) { /* no helper on this machine */ }
+    }
+    return done;
   }
 
   // what is 'restart' or 'off'

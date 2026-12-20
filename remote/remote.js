@@ -13,6 +13,8 @@ let mode = 'pointer';          // pointer: move a cursor. arrows: swipes are arr
 let motion = false;            // move the cursor by turning the phone
 let apps = [];
 let ws = null, ready = false, retry = 500;
+// the time zone the phone is in: the box sets its clock by it
+const ZONE = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined; } catch (e) { return undefined; } })();
 
 // ---------------------------------------------------------------- connection
 
@@ -23,7 +25,7 @@ function send(msg) {
 function connect() {
   ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
   // opened from the code on the TV, the pairing code is already in the address
-  ws.onopen = () => { retry = 500; send({ t: 'hello', token: store('token') || undefined, code: (/[#&]c=(\d{4})/.exec(location.hash) || [])[1] }); };
+  ws.onopen = () => { retry = 500; send({ t: 'hello', token: store('token') || undefined, code: (/[#&]c=(\d{4})/.exec(location.hash) || [])[1], zone: ZONE }); };
   ws.onclose = () => {
     ready = false;
     $('dot').classList.remove('on');
@@ -55,7 +57,7 @@ function connect() {
 $('code').addEventListener('input', () => {
   const v = $('code').value.replace(/\D/g, '');
   $('code').value = v;
-  if (v.length === 4) send({ t: 'hello', code: v });
+  if (v.length === 4) send({ t: 'hello', code: v, zone: ZONE });
 });
 
 setInterval(() => send({ t: 'ping', n: performance.now() }), 2000);

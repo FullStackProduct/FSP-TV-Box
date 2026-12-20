@@ -1,0 +1,6 @@
+[Unit]
+Description=Set the Wi-Fi country the phone gave the TV box
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/tvbox-country

@@ -340,10 +340,22 @@ class MainActivity : ComponentActivity(), BoxLink.Listener, BleSetup.Listener {
         }
     }
 
-    private fun wifiAsk() { ble?.send(JSONObject().put("t", "wifi")) ?: link?.wifi() }
+    // Where the phone is: its time zone, and the country of the mobile network it is
+    // on (or of the SIM, or of the phone's region setting). The box sets its clock and
+    // its Wi-Fi channels by these.
+    private fun here(): JSONObject {
+        val phone = getSystemService(android.telephony.TelephonyManager::class.java)
+        val country = listOf(phone?.networkCountryIso, phone?.simCountryIso, java.util.Locale.getDefault().country)
+            .firstOrNull { it != null && it.length == 2 }.orEmpty().uppercase(java.util.Locale.ROOT)
+        val m = JSONObject().put("zone", java.util.TimeZone.getDefault().id)
+        if (country.isNotEmpty()) m.put("country", country)
+        return m
+    }
+
+    private fun wifiAsk() { ble?.send(here().put("t", "wifi")) ?: link?.wifi(here()) }
 
     private fun wifiSend(ssid: String, password: String) {
-        ble?.send(JSONObject().put("t", "wifi-join").put("ssid", ssid).put("password", password)) ?: link?.wifiJoin(ssid, password)
+        ble?.send(here().put("t", "wifi-join").put("ssid", ssid).put("password", password)) ?: link?.wifiJoin(here(), ssid, password)
     }
 
     /** The box has no Wi-Fi: join its setup network first, then talk to it there. */

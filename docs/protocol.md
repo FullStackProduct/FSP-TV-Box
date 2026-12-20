@@ -21,7 +21,7 @@ one showed, and pairs with the one that is picked using the code on its TV.
 | Message | Meaning |
 | --- | --- |
 | `{"t":"hello","code":"1234"}` | Pair with the code on the TV. |
-| `{"t":"hello","token":"..."}` | Come back with the token from an earlier pairing. |
+| `{"t":"hello","token":"..."}` | Come back with the token from an earlier pairing. Either `hello` may carry `"zone":"Australia/Brisbane"`, the time zone the phone is in. A box sets its clock to it. |
 | `{"t":"move","dx":12.5,"dy":-3}` | Move the pointer. Distances are in pixels of a screen 1920 wide; the box scales them. |
 | `{"t":"click"}` | Click where the pointer is. |
 | `{"t":"scroll","dx":0,"dy":120}` | A swipe. Scrolls under the pointer; positive `dy` scrolls down. On the home screen and in apps steered with arrows it moves the selection instead, the way the finger went. |
@@ -46,7 +46,7 @@ one showed, and pairs with the one that is picked using the code on its TV.
 | `{"t":"place","lat":-27.47,"lon":153.03,"name":"Brisbane"}` | Roughly where the phone is, for the weather on the home screen. The box keeps two decimals. |
 | `{"t":"ping","n":123.4}` | The box answers with `pong` and the same `n`. Used to show the delay. |
 | `{"t":"wifi"}` | Ask which network the box is on and which ones it can see. Answered with `wifi`. |
-| `{"t":"wifi-join","ssid":"Home","password":"..."}` | Move the box onto this network. An open network has an empty password. Answered with `wifi-joining`, then `wifi-result`. |
+| `{"t":"wifi-join","ssid":"Home","password":"..."}` | Move the box onto this network. An open network has an empty password. Answered with `wifi-joining`, then `wifi-result`. `wifi` and `wifi-join` may carry `"zone"` as in `hello` and `"country":"AU"`, the two letter country the phone is in. A box sets its Wi-Fi channels to that country before it looks for networks or joins one. |
 
 ## Box to phone
 

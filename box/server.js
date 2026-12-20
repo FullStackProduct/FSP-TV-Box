@@ -578,12 +578,14 @@ function onMessage(c, raw) {
 
   if (m.t === 'hello') {
     if (c.ok) return welcome(c);
-    if (typeof m.token === 'string' && tokens.includes(m.token)) return welcome(c, m.token);
+    // a phone that is let in also says which time zone it is in
+    if (typeof m.token === 'string' && tokens.includes(m.token)) { system.region({ zone: m.zone }); return welcome(c, m.token); }
     if (typeof m.code === 'string' && m.code === pairCode) {
       const token = crypto.randomBytes(24).toString('hex');
       tokens = [...tokens, token].slice(-20);
       fs.mkdirSync(LOCAL, { recursive: true });
       fs.writeFileSync(tokenFile, JSON.stringify(tokens));
+      system.region({ zone: m.zone });
       return welcome(c, token);
     }
     return c.ws.send(JSON.stringify({ t: 'denied' }));
@@ -625,8 +627,8 @@ function onMessage(c, raw) {
     case 'ping': return c.ws.send(JSON.stringify({ t: 'pong', n: m.n }));
     case 'volume': return setLoud(m, c).catch(() => {});
     case 'seek': return typeof m.by === 'number' && isFinite(m.by) && seek(m.by, c).catch(() => {});
-    case 'wifi': return wifi.scan().then((networks) => say(c, { t: 'wifi', status: wifi.view(), networks }), () => {});
-    case 'wifi-join': return typeof m.ssid === 'string' && joinFrom(c, m.ssid, typeof m.password === 'string' ? m.password : '');
+    case 'wifi': return system.region(m).then(() => wifi.scan()).then((networks) => say(c, { t: 'wifi', status: wifi.view(), networks }), () => {});
+    case 'wifi-join': return typeof m.ssid === 'string' && system.region(m).then(() => joinFrom(c, m.ssid, typeof m.password === 'string' ? m.password : ''));
   }
 }
 
@@ -656,6 +658,8 @@ async function enterSetup() {
 
 // The messages a phone sends over Bluetooth are the Wi-Fi ones of the remote.
 async function overBluetooth(m, reply) {
+  // the phone says where it is, so the radio is on the right channels before it looks around
+  if (m.t === 'wifi' || m.t === 'wifi-join') await system.region(m);
   if (m.t === 'wifi') return reply({ t: 'wifi', status: wifi.view(), networks: (await wifi.scan()).slice(0, 16) });
   if (m.t !== 'wifi-join' || typeof m.ssid !== 'string') return;
   reply({ t: 'wifi-joining', ssid: m.ssid, away: false });

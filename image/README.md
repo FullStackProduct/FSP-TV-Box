@@ -19,9 +19,11 @@ OS itself is built with.
 | `stage-tvbox/03-splash` | The logo while the box starts, and no boot messages or rainbow square |
 
 The box runs as the user `tvbox`. Its password is locked and SSH is off, so a
-finished box cannot be logged in to. The service is allowed three things without
-a password: managing the network, restarting or switching off, and opening USB
-sticks (`00-desktop/files/50-tvbox.rules`).
+finished box cannot be logged in to. The service is allowed four things without
+a password: managing the network, restarting or switching off, opening USB
+sticks and setting the time zone (`00-desktop/files/50-tvbox.rules`). The Wi-Fi
+country is set for it by a small helper that runs as root and accepts nothing
+but a country code (`00-desktop/files/tvbox-country`).
 
 ## Building
 
@@ -41,8 +43,12 @@ ends up in `image/work/pi-gen/deploy`.
 
 ## Settings
 
-`config` holds the country for Wi-Fi, the time zone and the keyboard. Wi-Fi
-stays off until a country is set, so set the one the box will be used in.
+`config` holds the country for Wi-Fi, the time zone and the keyboard. The
+country and time zone are only what the box starts with: during setup the phone
+tells the box which country and time zone it is in, and the box changes to
+those. Wi-Fi stays off until a country is set, so one has to be there for the
+setup network. A new country is in full use after the next restart; until then
+the box keeps to the channels both countries allow.
 
 Settings of your own go in `image/config.local`, which is not kept in the
 repository. For a box you want to log in to while working on it:
@@ -63,4 +69,3 @@ them. Any card of 8 GB or more will do.
 - Updates. The box does not update the system, the browser or its own software.
 - WireGuard. The setup menu's WireGuard option needs `wg-quick` to run as root,
   and the image does not allow that.
-- The time zone and Wi-Fi country are fixed when the image is built.

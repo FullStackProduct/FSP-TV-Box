@@ -127,7 +127,8 @@ class BoxLink(private var box: Box, private val listener: Listener, private val 
         val request = Request.Builder().url("wss://${box.host}:${box.port}/ws").build()
         socket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
-                val hello = JSONObject().put("t", "hello")
+                // the time zone goes along so the box can set its clock by the phone
+                val hello = JSONObject().put("t", "hello").put("zone", java.util.TimeZone.getDefault().id)
                 if (box.token.isNotEmpty()) hello.put("token", box.token) else hello.put("code", box.code)
                 webSocket.send(hello.toString())
             }
@@ -217,8 +218,8 @@ class BoxLink(private var box: Box, private val listener: Listener, private val 
     fun tv(power: String) = send(JSONObject().put("t", "tv").put("power", power))
     fun show(url: String) = send(JSONObject().put("t", "show").put("url", url))
     fun pointer(on: Boolean) = send(JSONObject().put("t", "pointer").put("on", on))
-    fun wifi() = say("wifi")
-    fun wifiJoin(ssid: String, password: String) = send(JSONObject().put("t", "wifi-join").put("ssid", ssid).put("password", password))
+    fun wifi(here: JSONObject) = send(here.put("t", "wifi"))
+    fun wifiJoin(here: JSONObject, ssid: String, password: String) = send(here.put("t", "wifi-join").put("ssid", ssid).put("password", password))
     fun click() = say("click")
     fun home() = say("home")
     fun back() = say("back")

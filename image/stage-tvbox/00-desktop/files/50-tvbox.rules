@@ -1,9 +1,11 @@
 // What the box service may do without a password: manage the network (Wi-Fi
-// from the phone, the setup network), restart or switch off, and open USB sticks.
+// from the phone, the setup network), restart or switch off, open USB sticks,
+// and set the time zone to the one the phone is in.
 polkit.addRule(function (action, subject) {
   if (subject.user !== 'tvbox') return;
   var id = action.id;
   if (id.indexOf('org.freedesktop.NetworkManager.') === 0) return polkit.Result.YES;
   if (id.indexOf('org.freedesktop.udisks2.filesystem-mount') === 0) return polkit.Result.YES;
+  if (id === 'org.freedesktop.timedate1.set-timezone') return polkit.Result.YES;
   if (/^org\.freedesktop\.login1\.(reboot|power-off)(-multiple-sessions)?$/.test(id)) return polkit.Result.YES;
 });

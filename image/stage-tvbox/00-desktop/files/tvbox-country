@@ -1,0 +1,13 @@
+#!/bin/sh
+# Sets the Wi-Fi country to the one the box service has written down. The
+# service got it from a phone during setup. It runs as root, started by
+# tvbox-country.path, because the service itself may not change the country.
+
+file=/run/tvbox/country
+[ -f "$file" ] || exit 0
+country=$(head -c 2 "$file")
+case "$country" in [A-Z][A-Z]) ;; *) exit 0 ;; esac
+grep -q "^$country[[:space:]]" /usr/share/zoneinfo/iso3166.tab || exit 0
+# already the country the box starts with
+grep -q "cfg80211.ieee80211_regdom=$country\b" /boot/firmware/cmdline.txt && exit 0
+exec raspi-config nonint do_wifi_country "$country"
