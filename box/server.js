@@ -713,6 +713,9 @@ function handle(req, res) {
 
   if (url.pathname === '/') { res.writeHead(302, { Location: isLocal(req) && !/Mobile|Android/.test(req.headers['user-agent'] || '') ? '/home/' : '/remote/' }); return res.end(); }
 
+  // a phone looking for boxes on the Wi-Fi asks this: it says a box is here and what it is called, nothing more
+  if (url.pathname === '/who') return json(200, { tvbox: 1, name: NAME });
+
   if (url.pathname.startsWith('/api/')) {
     // the home screen asks these; nothing outside the box may
     if (!isLocal(req)) return json(403, { error: 'only from the box itself' });

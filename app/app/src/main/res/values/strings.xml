@@ -76,6 +76,16 @@
     <string name="play">Play</string>
     <string name="type_here">Type here</string>
     <string name="forget">Forget this box</string>
+    <string name="privacy">Privacy policy</string>
+    <string name="found_title">TV boxes on this Wi-Fi</string>
+    <string name="found_looking">Looking…</string>
+    <string name="found_none">None found. The box has to be on, and on the same Wi-Fi as this phone. Tap to look again.</string>
+    <string name="found_no_wifi">This phone is not on Wi-Fi. Tap to look again.</string>
+    <string name="found_again">Tap to look again</string>
+    <string name="found_picked">%1$s: now type the 4 digits shown on its TV screen</string>
+    <string name="bluetooth_off">Bluetooth is off on this phone. A new box is found and given its Wi-Fi over Bluetooth, so turn it on first. Tap here to turn it on.</string>
+    <string name="privacy_note">How the app handles your data</string>
+    <string name="privacy_url" translatable="false">https://www.fullstackproducts.com.au/fsp-tv-box/privacy</string>
     <string name="pad">Control pad</string>
     <string name="pad_hint_wind">Circle around OK to wind the video</string>
     <string name="pad_wind">Winding</string>

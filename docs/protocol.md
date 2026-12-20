@@ -10,6 +10,12 @@ Two ways in:
 - `wss://<box address>:4501/ws`: from the local network. The first message must be a
   `hello` with the code shown on the TV, or a token from an earlier pairing.
 
+## Finding a box
+
+A phone that is not paired yet asks every address on its Wi-Fi `GET https://<address>:4501/who`. A box answers
+`{"tvbox":1,"name":"TV box"}` and nothing else. The app lists the boxes that answer, remembers the certificate each
+one showed, and pairs with the one that is picked using the code on its TV.
+
 ## Phone to box
 
 | Message | Meaning |

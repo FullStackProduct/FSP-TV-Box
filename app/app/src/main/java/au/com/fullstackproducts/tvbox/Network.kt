@@ -118,4 +118,48 @@ object Finder {
             if (!found.get()) main.post { done(null) }
         }.start()
     }
+
+    /** A box that answered on the Wi-Fi: where it is, what it calls itself, and its certificate's fingerprint. */
+    data class Found(val host: String, val port: Int, val fingerprint: String, val name: String)
+
+    /**
+     * Every box on the Wi-Fi the phone is on, for a phone that is not paired yet. Each address next to
+     * the phone's own is asked who it is. Knowing a box is there is not enough to use it: pairing still
+     * takes the code on its TV. [done] gets them sorted by address, an empty list when there are none.
+     */
+    fun all(context: Context, port: Int, done: (List<Found>) -> Unit) {
+        val mine = myAddress(context) ?: return done(emptyList())
+        val sockets = SSLContext.getInstance("TLS").apply { init(null, arrayOf(anyone), null) }.socketFactory
+        val pool = Executors.newFixedThreadPool(48)
+        val boxes = java.util.Collections.synchronizedList(ArrayList<Found>())
+        for (last in 1..254) {
+            val host = "${mine[0].toInt() and 255}.${mine[1].toInt() and 255}.${mine[2].toInt() and 255}.$last"
+            pool.execute {
+                try {
+                    val plain = Socket()
+                    plain.connect(InetSocketAddress(host, port), 500)
+                    (sockets.createSocket(plain, host, port, true) as SSLSocket).use { secure ->
+                        secure.soTimeout = 2500
+                        secure.startHandshake()
+                        val seen = MessageDigest.getInstance("SHA-256").digest(secure.session.peerCertificates[0].encoded)
+                            .joinToString("") { "%02x".format(it) }
+                        secure.outputStream.write("GET /who HTTP/1.1\r\nHost: $host\r\nConnection: close\r\n\r\n".toByteArray())
+                        secure.outputStream.flush()
+                        val answer = secure.inputStream.bufferedReader().use { it.readText().take(4000) }
+                        if (!answer.startsWith("HTTP/1.1 200")) return@use
+                        val body = answer.substringAfter("\r\n\r\n")
+                        val said = org.json.JSONObject(body.substring(body.indexOf('{'), body.lastIndexOf('}') + 1))
+                        if (said.optInt("tvbox") == 1) boxes.add(Found(host, port, seen, said.optString("name").take(40)))
+                    }
+                } catch (e: Exception) { /* nothing there, or not a box */ }
+            }
+        }
+        pool.shutdown()
+        Thread {
+            pool.awaitTermination(8, TimeUnit.SECONDS)
+            pool.shutdownNow()
+            val list = synchronized(boxes) { boxes.sortedBy { it.host.substringAfterLast('.').toInt() } }
+            main.post { done(list) }
+        }.start()
+    }
 }

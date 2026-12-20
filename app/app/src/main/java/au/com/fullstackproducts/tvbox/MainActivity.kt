@@ -108,6 +108,12 @@ class MainActivity : ComponentActivity(), BoxLink.Listener, BleSetup.Listener {
     }
     private val askBluetoothOn = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { bluetoothOn(asked = true) }
 
+    // the note on the pairing screen: Bluetooth is off, tap to turn it on
+    private val turnBluetoothOn = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { bluetoothNote() }
+    private val askBluetoothToTurnOn = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { answers ->
+        if (answers.values.all { it }) turnBluetoothOn.launch(Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE))
+    }
+
     private val askPlace = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) sharePlace() }
 
     private val scanner = registerForActivityResult(ScanContract()) { result ->
@@ -162,6 +168,8 @@ class MainActivity : ComponentActivity(), BoxLink.Listener, BleSetup.Listener {
 
     override fun onStart() {
         super.onStart()
+        bluetoothNote()
+        if (box == null) lookForBoxes()
         if (box != null && link == null && !moving && bleInstead == null) open(box!!, via)   // not while a box is being set up over Bluetooth
         // the pointer is on unless it was turned off the last time
         if (box != null && motion.available && settings.getBoolean("pointer", true)) setPointer(true)
@@ -177,8 +185,41 @@ class MainActivity : ComponentActivity(), BoxLink.Listener, BleSetup.Listener {
 
     // ---- pairing ----
 
+    /** Coming back from the phone's quick settings does not restart the screen, so the note is checked here as well. */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) bluetoothNote()
+    }
+
+    /** A new box is found over Bluetooth. While the phone has it switched off, the pairing screen says so. */
+    private fun bluetoothNote() {
+        val off = BleSetup.possible(this) && try {
+            getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.isEnabled == false
+        } catch (e: SecurityException) { false }
+        findViewById<View>(R.id.pairBluetooth).visibility = if (off) View.VISIBLE else View.GONE
+    }
+
+    private fun askForBluetooth() {
+        val needed = arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+        if (needed.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) turnBluetoothOn.launch(Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE))
+        else askBluetoothToTurnOn.launch(needed)
+    }
+
     private fun setUpPairing() {
         findViewById<View>(R.id.waitForget).setOnClickListener { forget() }
+        findViewById<View>(R.id.pairBluetooth).setOnClickListener { haptics.click(); askForBluetooth() }
+        findViewById<View>(R.id.foundNote).setOnClickListener { haptics.click(); lookForBoxes() }
+        // the code is four digits: with a box picked from the list, the fourth one connects, and so does the keyboard's own button
+        val connect = findViewById<View>(R.id.connect)
+        findViewById<EditText>(R.id.code).apply {
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) { if (s?.length == 4 && picked != null) connect.performClick() }
+            })
+            setOnEditorActionListener { _, _, _ -> connect.performClick(); true }
+        }
+        findViewById<TextView>(R.id.pairPrivacy).apply { paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG; setOnClickListener { privacy() } }
         for (id in intArrayOf(R.id.scan, R.id.waitScan)) findViewById<View>(id).setOnClickListener {
             // on the sleep screen the same button wakes the box
             if (id == R.id.waitScan && asleep) { haptics.heavy(); link?.tv("on"); return@setOnClickListener }
@@ -199,7 +240,9 @@ class MainActivity : ComponentActivity(), BoxLink.Listener, BleSetup.Listener {
             val host = address.substringBefore(':')
             val port = address.substringAfter(':', "").toIntOrNull() ?: DEFAULT_PORT
             keyboard.hideSoftInputFromWindow(it.windowToken, 0)
-            open(Box(host, port, "", getString(R.string.app_name), code = code))
+            // a box picked from the list is held to the certificate it showed when it was found
+            val known = picked?.takeIf { it.host == host && it.port == port }
+            open(Box(host, port, known?.fingerprint ?: "", known?.name?.ifBlank { null } ?: getString(R.string.app_name), code = code))
         }
     }
 
@@ -405,7 +448,58 @@ class MainActivity : ComponentActivity(), BoxLink.Listener, BleSetup.Listener {
         }
     }
 
-    private fun showPairing() = showOnly(pairScreen)
+    private fun showPairing() {
+        showOnly(pairScreen)
+        lookForBoxes()
+    }
+
+    private var looking = false
+    private var picked: Finder.Found? = null   // the box chosen from the list, until its code is typed
+
+    /** Fills the list of boxes on the Wi-Fi. One of them is picked by a tap, and paired with the code on its TV. */
+    private fun lookForBoxes() {
+        if (looking || box != null) return
+        looking = true
+        val list = findViewById<LinearLayout>(R.id.foundList)
+        val note = findViewById<TextView>(R.id.foundNote)
+        if (list.childCount == 0) note.setText(R.string.found_looking)
+        Finder.all(this, DEFAULT_PORT) { boxes ->
+            looking = false
+            if (isDestroyed) return@all
+            val dp = resources.displayMetrics.density
+            list.removeAllViews()
+            for (one in boxes) {
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                    setBackgroundResource(R.drawable.key)
+                    setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0)
+                    isClickable = true
+                    setOnClickListener { haptics.click(); pick(one) }
+                }
+                row.addView(TextView(this).apply { text = one.name.ifBlank { getString(R.string.app_name) }; setTextColor(getColor(R.color.paper)); textSize = 16f })
+                row.addView(TextView(this).apply { text = one.host; setTextColor(getColor(R.color.grey)); textSize = 13f })
+                list.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (64 * dp).toInt()).apply { topMargin = (8 * dp).toInt() })
+            }
+            note.setText(if (boxes.isNotEmpty()) R.string.found_again else if (onWifi()) R.string.found_none else R.string.found_no_wifi)
+        }
+    }
+
+    private fun onWifi(): Boolean {
+        val manager = getSystemService(android.net.ConnectivityManager::class.java)
+        return manager.getNetworkCapabilities(manager.activeNetwork)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true
+    }
+
+    /** A box from the list: its address goes in the field, and the code is asked for. */
+    private fun pick(one: Finder.Found) {
+        picked = one
+        findViewById<EditText>(R.id.address).setText(if (one.port == DEFAULT_PORT) one.host else one.host + ":" + one.port)
+        findViewById<TextView>(R.id.foundNote).text = getString(R.string.found_picked, one.name.ifBlank { getString(R.string.app_name) })
+        val code = findViewById<EditText>(R.id.code)
+        code.text.clear()
+        code.requestFocus()
+        keyboard.showSoftInput(code, InputMethodManager.SHOW_IMPLICIT)
+    }
 
     private fun boxCalled() = box?.name?.ifBlank { null } ?: getString(R.string.app_name)
 
@@ -736,8 +830,14 @@ class MainActivity : ComponentActivity(), BoxLink.Listener, BleSetup.Listener {
         row(R.drawable.ic_screen, R.string.screen_settings, R.string.screen_settings_note, false) { screenSettings() }
         row(R.drawable.ic_wifi, R.string.wifi, R.string.wifi_short, false) { wifiSheet() }
         row(R.drawable.ic_gauge, R.string.performance, R.string.performance_short, false) { performance() }
+        row(R.drawable.ic_privacy, R.string.privacy, R.string.privacy_note, false) { privacy() }
         row(R.drawable.ic_forget, R.string.forget, R.string.forget_note, true) { forget() }
         sheet.show()
+    }
+
+    /** The privacy policy is a page on the website, opened in the phone's browser. */
+    private fun privacy() {
+        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.privacy_url)))) } catch (e: android.content.ActivityNotFoundException) { }
     }
 
     /** The delay between phone and box: now, usually, at worst, and as a graph of the last minute. */

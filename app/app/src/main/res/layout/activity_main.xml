@@ -83,10 +83,55 @@
                 android:textSize="14sp"
                 android:visibility="gone" />
 
+            <!-- shown while the phone's Bluetooth is off: a new box is found over Bluetooth -->
+            <TextView
+                android:id="@+id/pairBluetooth"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/key"
+                android:clickable="true"
+                android:focusable="true"
+                android:lineSpacingExtra="2dp"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="14dp"
+                android:text="@string/bluetooth_off"
+                android:textColor="@color/spark"
+                android:textSize="14sp"
+                android:visibility="gone" />
+
+            <!-- the boxes that answer on the Wi-Fi the phone is on; picking one still needs the code on its TV -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="44dp"
+                android:layout_marginTop="40dp"
+                android:text="@string/found_title"
+                android:textColor="@color/grey"
+                android:textSize="14sp" />
+
+            <LinearLayout
+                android:id="@+id/foundList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:orientation="vertical" />
+
+            <TextView
+                android:id="@+id/foundNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="44dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:text="@string/found_looking"
+                android:textColor="#5A6377"
+                android:textSize="13sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="28dp"
                 android:text="@string/by_hand"
                 android:textColor="@color/grey"
                 android:textSize="14sp" />
@@ -151,6 +196,18 @@
                 android:text="@string/by_hand_note"
                 android:textColor="#5A6377"
                 android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/pairPrivacy"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:layout_marginTop="20dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:text="@string/privacy"
+                android:textColor="@color/grey"
+                android:textSize="14sp" />
         </LinearLayout>
     </ScrollView>
 
